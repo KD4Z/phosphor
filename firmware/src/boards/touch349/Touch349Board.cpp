@@ -55,7 +55,8 @@
 
 // The panel wants the high byte of each RGB565 pixel first.
 #define SWAP_BYTES true
-#define BRIGHTNESS_MIN_PCT 5  // below this the panel looks switched off
+#define BRIGHTNESS_MIN_PCT 5  // the dimmest level that is still lit
+#define BL_DUTY_DIMMEST 150   // PWM duty (of 256, active low) at that level, see setDuty()
 #define SWIPE_MIN_PX 50
 #define VSWIPE_MIN_PX 34
 #define LONG_PRESS_MS 700
@@ -284,8 +285,16 @@ void Touch349Board::initBacklight()
 
 void Touch349Board::setDuty(int pct)
 {
-  // The backlight driver is active low (as in Waveshare's demo): full duty (256 of 8 bits) is dark, 0 is full light.
-  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, (100 - constrain(pct, 0, 100)) * 256 / 100);
+  // Active low (as in Waveshare's demo): duty 0 is full light. The PWM is filtered and fed into the feedback pin of the
+  // LED driver (AP3032, 0.2 V; R29 5.1K, R32 39K, R37 10K), which takes the LED current to zero at a duty of about 165
+  // of 256: everything above is dark. So the levels share 0..BL_DUTY_DIMMEST, with a margin for part tolerances, and
+  // the curve spreads the low levels, where the eye sees the steps.
+  int duty = 256;
+  if (pct > 0) {
+    float t = (constrain(pct, BRIGHTNESS_MIN_PCT, 100) - BRIGHTNESS_MIN_PCT) / (100.0f - BRIGHTNESS_MIN_PCT);
+    duty = lroundf(BL_DUTY_DIMMEST * (1 - powf(t, 1.7f)));
+  }
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, duty);
   ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
 }
 
