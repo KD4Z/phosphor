@@ -94,6 +94,8 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
         <div class="seg" id="unit"><button data-v="c">°C</button><button data-v="f">°F</button></div></div>
       <div class="shrink"><label id="t-night">Night dim (screen at 15%)</label>
         <div class="seg" id="night"><button data-v="0">Off</button><button data-v="1">22:00-07:00</button><button data-v="2">23:00-07:00</button><button data-v="3">00:00-08:00</button></div></div>
+      <div class="shrink"><label id="t-saver">Battery saver (less light, slower scenes)</label>
+        <div class="seg" id="saver"><button data-v="0" id="t-saver-low">Below 20%</button><button data-v="1" id="t-saver-on">On</button><button data-v="2" id="t-saver-off">Off</button></div></div>
     </div>
   </section>
 
@@ -149,11 +151,11 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
 <script>
 const $ = s => document.querySelector(s);
-let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
+let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', saver: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const TR = {
   't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava ve saat:',
-  't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
+  't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-saver': 'Pil tasarrufu (az ışık, yavaş sahneler)', 't-saver-low': '%20 altında', 't-saver-on': 'Açık', 't-saver-off': 'Kapalı', 't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
   't-short': 'Kısa mola', 't-long': 'Uzun mola', 't-radio': 'Radyo',
   't-radio-hint': 'Her grup radyo ekranında bir buton (en çok 7). Aynı butona tekrar dokununca gruptaki sonraki istasyona geçer.',
   't-st-name': 'Ad (16 harf)', 't-into': 'Eklenecek grup', 't-codec': 'Cihaz sadece MP3 ve AAC yayınları çalar. ? işaretli istasyonlar biçimini bildirmiyor: önce deneyin.'
@@ -182,7 +184,7 @@ function parse(text) {
   return s;
 }
 function serialize() {
-  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
+  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nsaver=${S.saver || 0}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
   return t;
@@ -213,6 +215,7 @@ function render() {
   seg('h24', String(S.h24), v => { S.h24 = v; render(); dirty(); });
   seg('unit', S.unit || 'c', v => { S.unit = v; render(); dirty(); });
   seg('night', String(S.night || '0'), v => { S.night = v; render(); dirty(); });
+  seg('saver', String(S.saver || '0'), v => { S.saver = v; render(); dirty(); });
   renderPages();
   texts();
   const box = $('#groups'); box.innerHTML = '';
@@ -244,7 +247,7 @@ function render() {
   fillGroupSelect();
 }
 const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
-  ['study', 'Focus', 'Odak'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
+  ['study', 'Focus', 'Odak'], ['move', 'Move', 'Hareket'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
   ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
   ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];
 function renderPages() {

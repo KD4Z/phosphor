@@ -314,7 +314,7 @@ void Touch349Board::fadeBacklight(int from_pct, int to_pct, int ms)
 void Touch349Board::setBrightness(int pct, bool show_level)
 {
   int from = lightPct();
-  dim_pct_ = -1;  // a hand on the brightness wins over night mode / low-battery dimming
+  dim_pct_ = -1;  // a hand on the brightness wins over night mode / battery saver dimming
   brightness_pct_ = constrain(pct, BRIGHTNESS_MIN_PCT, 100);
   if (display_on_) {
     if (show_level) {
@@ -329,7 +329,7 @@ void Touch349Board::setBrightness(int pct, bool show_level)
   prefs.end();
 }
 
-// Dims (or ends the dimming) without saving: night mode and the low-battery prompt. Never below the panel's minimum.
+// Dims (or ends the dimming) without saving: night mode and the battery saver. Never below the panel's minimum.
 void Touch349Board::setDim(int pct)
 {
   int from = lightPct();
@@ -712,7 +712,9 @@ bool Touch349Board::keyDown()
     int x = 0, y = 0;
     bool down = readTouch(x, y);
     if (!display_on_) {
-      if (down && !touching_) {
+      // Not while PWR is still held from switching off: waking would close the battery latch that the hold just opened,
+      // and a hand around the bar touches the glass easily.
+      if (down && !touching_ && !pwr_down_ms_) {
         setDisplayOn(true);  // a touch wakes the dark screen, and does nothing else
       }
       touching_ = down;

@@ -12,6 +12,7 @@ struct ClockFace {
   bool alarm_on;
   int second;
   String update;  // newer release tag ("v1.2.0") or empty: a small notice
+  String alarm_label;  // how often the alarm rings ("EVERY DAY", "ONE TIME"), or "ALARM" while it is off
 };
 void ClockFaces_Draw(const ClockFace &face);
 // One line of text in a box over the bottom of the page, in the current theme's font and colors (hints, prompts).

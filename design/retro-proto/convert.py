@@ -2,6 +2,7 @@
 # then writes a preview PNG (640x172, as on the bar) and an .img blob for the firmware's asset pack.
 #
 #   amiga  320x86, 2x2 px, 32 colors snapped to 12-bit (4096), ordered dither
+#   amiga_even   amiga, the slots shared out by color instead of area: a room of browns keeps its blue sky and green plant
 #   amiga_stars  amiga, and the slots a smooth night sky leaves free after the 12-bit snap go to its stars
 #   c64    160x86, 4x2 px (double-wide multicolor), the 16 C64 colors, checker dither, and per 4x8 cell only the
 #          shared background plus 3 colors, like multicolor character mode
@@ -135,11 +136,25 @@ def with_accents(img, n, k):
     return np.vstack([base, median_cut(acc.reshape(1, -1, 3), k)])
 
 
+def even_palette(img, n):
+    # k-means over the distinct 12-bit colors, each weighted by the root of its count, from a farthest-point start
+    c, cnt = np.unique(np.round(img.reshape(-1, 3) / 17), axis=0, return_counts=True)
+    c, wt = c * 17, np.sqrt(cnt)
+    pal = c[[cnt.argmax()]]
+    while len(pal) < n:
+        d = ((c[:, None] - pal[None]) ** 2).sum(-1).min(1)
+        pal = np.vstack([pal, c[(d * wt).argmax()]])
+    for _ in range(20):
+        near = ((c[:, None] - pal[None]) ** 2).sum(-1).argmin(1)
+        pal = np.array([np.average(c[near == i], axis=0, weights=wt[near == i]) if (near == i).any() else pal[i] for i in range(n)])
+    return pal
+
+
 def convert(machine, path):
-    if machine in ('amiga', 'amiga_stars'):
+    if machine in ('amiga', 'amiga_stars', 'amiga_even'):
         w, h, sx, sy = 320, 86, 2, 2
         img = load(path, w, h)
-        pal = with_accents(img, 32, 6)
+        pal = even_palette(img, 32) if machine == 'amiga_even' else with_accents(img, 32, 6)
         pal = np.round(pal / 17) * 17  # 12-bit: 16 levels a channel
         pal = np.unique(pal, axis=0)
         # a smooth sky collapses to a few 12-bit steps: the freed slots go to the brightest pixels (stars), which median
@@ -150,7 +165,7 @@ def convert(machine, path):
         if machine == 'amiga_stars' and len(pal) < 32 and len(hi) >= 4:
             extra = np.round(median_cut(hi.reshape(1, -1, 3), min(8, 32 - len(pal))) / 17) * 17
             pal = np.unique(np.vstack([pal, extra]), axis=0)
-        spread = 26
+        spread = 16 if machine == 'amiga_even' else 26
         b = bayer(4)
         img2 = img + b[np.arange(h)[:, None] % 4, np.arange(w)[None, :] % 4][:, :, None] * spread
         idx = nearest(img2, pal)

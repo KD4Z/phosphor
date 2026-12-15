@@ -11,6 +11,7 @@
 //   lang=tr                 tr | en
 //   h24=1                   24-hour clock
 //   unit=c                  c | f, temperatures (and wind in mph with f)
+//   saver=0                 battery saver: 0 = below 20 % | 1 = always | 2 = never
 //   focus=25  short=5  long=15   pomodoro minutes
 //   hide=radio,snow         pages left out of the swipe ring (clock and settings cannot be hidden)
 //   group=80S|80s           radio button label (up to 6 letters) | full genre name; order = button order
@@ -47,6 +48,10 @@ constexpr int NIGHT_MODES = 4;
 constexpr int NIGHT_DIM_PCT = 15;
 int nightMode();
 bool nightWindow(int mode, int &start_min, int &end_min);  // false for "off"
+// Battery saver: less light, fewer frames, a slower processor. Low = by itself when the battery runs low.
+enum class Saver : uint8_t { Low, On, Off };
+constexpr int SAVER_MODES = 3;
+Saver saver();
 String city();
 // Pages hidden from the ring, by page key ("radio", "snow", ...), as the comma list of the file.
 bool pageHidden(const char *key);

@@ -81,10 +81,11 @@ The other pages, shown here in the VFD look:
 
 | | |
 |---|---|
-| ![Clock](media/clock.gif) | **Clock.** Big segment digits, date, battery, 12 or 24 hour. Alarm: tap the bell to switch it on or off, tap the alarm hours (+1) or minutes (+5) to set it; it wakes you with the radio. |
+| ![Clock](media/clock.gif) | **Clock.** Big segment digits, date, battery, 12 or 24 hour. Alarm: tap the bell for every day, one time or off, tap the alarm hours (+1) or minutes (+5) to set it; it wakes you with the radio. |
 | ![Weather](media/weather.gif) | **Weather.** Now and the next three days for your city ([Open-Meteo](https://open-meteo.com), no key). Tap for the days after. |
 | ![Timer](media/timer.gif) | **Timer.** Add or remove 1, 5 or 10 minutes by touch, up to 99; it rings at the end. |
 | ![Study](media/study.gif) | **Focus timer.** Pomodoro rounds in a little study room. |
+| ![Move](media/move.png) | **Move.** 25 minutes of sitting, then it beeps and asks you to walk for 5. It runs on under the other pages, comes up by itself when it is time and stops at night. In a [small study](https://pubmed.ncbi.nlm.nih.gov/36728338/) (Columbia, 2023, 11 adults) five minutes of easy walking every half hour lowered blood sugar and blood pressure. |
 
 Pixel scenes, to leave running:
 
@@ -138,6 +139,8 @@ V2; V1 is untested: see the note at the top) and a USB-C data cable.
    - **City:** search by name; weather and the time zone follow it.
    - **Language:** English or Turkish screen texts.
    - **Clock:** 12 or 24 hour.
+   - **Battery saver:** by itself below 20% (the default), always on, or off. It dims the screen, slows the scenes and
+     runs the processor at a third of its speed; games, the radio and the alarm are not slowed.
    - **Focus timer:** focus, short and long break minutes.
    - **Radio:** groups and stations. Search [Radio Browser](https://www.radio-browser.info) or paste a stream URL,
      test it on the device, reorder, delete, export the list to a file and import it again.
@@ -193,8 +196,9 @@ The main endpoints, plain HTTP on your local network (`GET /status` also tells y
 |---|---|
 | `GET /status` | JSON status (IP, page, battery, ...) |
 | `GET /screen` | the current screen, raw RGB565 640×172 |
-| `POST /page` `name=clock\|radio\|weather\|timer\|study\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
+| `POST /page` `name=clock\|radio\|weather\|timer\|study\|move\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
 | `POST /cmd` `name=radio arg=next\|stop\|toggle\|<index>` | radio control (also `vol`, `alarm`, `timer`) |
+| `POST /cmd` `name=move arg=start\|pause\|reset\|skip` | the 25/5 movement reminder |
 | `POST /cmd` `name=theme arg=vfd\|c64\|amiga\|atari` | change the look |
 | `POST /cmd` `name=app arg=fener\|blackjack\|runner\|level\|coin\|breathe\|score\|lamp\|close` | open an app or game, or close it |
 | `POST /text` `text=... title=... ttl=60` | show a message |

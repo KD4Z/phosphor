@@ -60,3 +60,13 @@ ship_c64        sprite_c64   gen/shipsprite_c64.png       300
 ship_amiga      sprite_amiga gen/shipsprite_amiga.png     300
 ship_atari      sprite_atari gen/shipsprite_atari.png     300
 # The 21 dealer sprites (dealer_<pose>_<m>) are made by dealer.py, not by this table.
+# the 25/5 movement reminder: sitting (with the person) and the park (empty: the walker is drawn by code)
+# movesit_amiga source: gen/movesit_src_amiga.png (2172x724) with the bare wall and the floor painted flat and the edges
+# extended to 2370x738, saved as gen/movesit_amiga.png; movesit_atari: the steam over the mug painted out;
+# the two C64 pictures are moved up two machine pixels (the theme's border needs the room at the bottom)
+movesit_c64     c64_free     gen/movesit_c64.png          - 0
+movewalk_c64    c64_free     gen/movewalk_c64.png         - 0
+movesit_amiga   amiga_even   gen/movesit_amiga.png        0.00:1.00
+movewalk_amiga  amiga        gen/movewalk_amiga.png       -
+movesit_atari   atari_free   gen/movesit_atari.png        -
+movewalk_atari  atari_free   gen/movewalk_atari.png       -
