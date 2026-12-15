@@ -144,6 +144,7 @@ class Touch349Board : public Board {
   bool pwr_held_ = false;   // long press already acted, ignore the release
   bool boot_held_ = false;
   bool pwr_armed_ = false;  // PWR still down from switching the board on: wait for its release first
+  uint32_t power_off_ms_ = 0;  // blocks touch wake briefly after powerOff so a stray touch cannot re-latch
 
   SemaphoreHandle_t expander_mx_ = nullptr;
 
