@@ -1242,7 +1242,7 @@ static uint32_t frameMsBase(Mode m)
   if (volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS + 100) return 100;
   switch (m) {
     case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
-    case Mode::Radio: return 50;
+    case Mode::Radio: return SettingsUi_RadioMs();  // user setting: slower redraws help streams that stutter
     case Mode::Weather: return 60;
     case Mode::Aquarium: return 50;
     case Mode::Snow:
