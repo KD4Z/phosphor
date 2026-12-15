@@ -270,8 +270,9 @@ function renderDays() {
   DAYS[S.lang].forEach((name, i) => {
     const b = document.createElement('button'), d = String(i + 1);
     b.type = 'button'; b.textContent = name;
-    b.className = on.has(d) ? 'on' : ''; b.setAttribute('aria-pressed', on.has(d));
-    b.onclick = () => { on.has(d) ? on.delete(d) : on.add(d); S.days = [...on].sort().join(''); renderDays(); dirty(); };
+    const mark = () => { b.className = on.has(d) ? 'on' : ''; b.setAttribute('aria-pressed', on.has(d)); };
+    mark();
+    b.onclick = () => { on.has(d) ? on.delete(d) : on.add(d); S.days = [...on].sort().join(''); mark(); dirty(); };
     box.appendChild(b);
   });
 }
