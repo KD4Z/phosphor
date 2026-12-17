@@ -77,6 +77,34 @@ int main()
     check(fabs(own) < 1.5, name, own, 0);
   }
 
+  // skirts: a 1 kHz tone (band 10) is 8.6 / 18.7 / 26 dB down in the bands 1 / 2 / 3 steps away
+  {
+    spl::Meter c;
+    c.setWeighting(false);
+    sineDb(c, 1000, 10000, 1.5);
+    int mid = 10;
+    static const double want[3] = { -8.6, -18.7, -26.4 };
+    for (int d = 1; d <= 3; d++)
+      for (int s = -1; s <= 1; s += 2) {
+        char name[48];
+        snprintf(name, sizeof(name), "skirt %+d steps from 1 kHz", s * d);
+        double rel = c.bandDb(mid + s * d) - c.bandDb(mid);
+        check(fabs(rel - want[d - 1]) < 3.0, name, rel, want[d - 1]);
+      }
+  }
+
+  // aliasing: a 5.6 kHz tone must not show up in the low bands, which run at 6 kHz (it would fold to 400 Hz)
+  {
+    spl::Meter c;
+    c.setWeighting(false);
+    sineDb(c, 5600, 10000, 1.5);
+    for (int i = 0; i <= 8; i++) {
+      char name[48];
+      snprintf(name, sizeof(name), "band %d free of a 5.6 kHz alias", i);
+      check(c.bandDb(i) - c.bandDb(15) < -45, name, c.bandDb(i) - c.bandDb(15), -45);
+    }
+  }
+
   // maximum: a burst stays for 10 s, then drops out
   spl::Meter x;
   x.setWeighting(false);

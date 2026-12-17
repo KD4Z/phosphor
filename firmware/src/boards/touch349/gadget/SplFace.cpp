@@ -290,13 +290,13 @@ String SplFace_Command(const String &arg)
   else if (arg.length() && arg != "state") return "{\"error\":\"start|stop|a|c|cal<dB>|offset<dB>|gain<n>|ch<n>\"}";
   float raw[2];
   Mic_RawDb(raw);
-  char b[300];
+  char b[400];
   snprintf(b, sizeof(b),
            "{\"ready\":%s,\"running\":%s,\"weighting\":\"%s\",\"spl\":%.1f,\"max\":%.1f,\"dbfs\":%.1f,\"offset\":%.1f,\"clip\":%s,"
-           "\"gain\":%d,\"ch\":%d,\"raw\":[%.1f,%.1f],\"blocks\":%u}",
+           "\"gain\":%d,\"ch\":%d,\"raw\":[%.1f,%.1f],\"blocks\":%u,\"dsp_us\":%u,\"dsp_peak_us\":%u,\"dsp_load\":%.1f}",
            Mic_Ready() ? "true" : "false", Mic_Running() ? "true" : "false", Mic_WeightingA() ? "A" : "C", spl_db(),
            Mic_MaxDb() + offset_db, Mic_LevelDb(), offset_db, Mic_Clipping() ? "true" : "false", Mic_Gain(), Mic_Channel(), raw[0],
-           raw[1], (unsigned)Mic_Blocks());
+           raw[1], (unsigned)Mic_Blocks(), (unsigned)Mic_DspUs(), (unsigned)Mic_DspPeakUs(), Mic_DspUs() / 250.0f);
   return b;
 }
 

@@ -34,7 +34,7 @@ static i2s_chan_handle_t rx = nullptr;
 static volatile bool ready = false, running = false, want_a = true, clear_pending = false;
 static volatile int gain_step = 8, channel = 0;  // 24 dB to start with
 static uint8_t off_reg = 0x3f;
-static volatile uint32_t blocks = 0;
+static volatile uint32_t blocks = 0, dsp_us = 0, dsp_peak_us = 0;  // time spent filtering one block
 static volatile float raw_db[2] = { -120, -120 };
 
 static spl::Meter meter;
@@ -142,6 +142,7 @@ static void micTask(void *)
       }
       meter.reset();
       blocks = 0;
+      dsp_us = dsp_peak_us = 0;
       settle = 24000;  // the ADC pops when it powers up: the first half second is not measured
     }
     size_t got = 0;
@@ -167,7 +168,11 @@ static void micTask(void *)
       meter.reset();
     }
     meter.setWeighting(want_a);
+    uint32_t t0 = micros();
     meter.feed(mono, frames);
+    uint32_t us = micros() - t0;
+    dsp_us = dsp_us ? (dsp_us * 7 + us) / 8 : us;  // smoothed
+    if (us > dsp_peak_us) dsp_peak_us = us;
     level_db = meter.fastDb();
     max_db = meter.maxDb();
     for (int i = 0; i < spl::BANDS; i++) band_db[i] = meter.bandDb(i);
@@ -186,7 +191,9 @@ void Mic_Begin(I2cMasterBus *i2c, i2s_chan_handle_t rx_handle)
   }
   ready = adcOpen();
   Serial.println(ready ? "mic: ES7210 ready" : "mic: ES7210 not answering");
-  xTaskCreatePinnedToCore(micTask, "mic", 6144, nullptr, 2, nullptr, 1);
+  // Core 0: Wi-Fi, the network stack and the radio decoder live there, and the radio is paused while measuring; core 1 keeps
+  // loop() (screen, touch, web requests) to itself
+  xTaskCreatePinnedToCore(micTask, "mic", 6144, nullptr, 2, nullptr, 0);
 }
 
 bool Mic_Ready() { return ready; }
@@ -219,6 +226,8 @@ float Mic_MaxDb() { return max_db; }
 float Mic_BandDb(int i) { return i >= 0 && i < spl::BANDS ? band_db[i] : spl::FLOOR_DB; }
 bool Mic_Clipping() { return clip; }
 uint32_t Mic_Blocks() { return blocks; }
+uint32_t Mic_DspUs() { return dsp_us; }
+uint32_t Mic_DspPeakUs() { return dsp_peak_us; }
 
 void Mic_SetGain(int step)
 {
