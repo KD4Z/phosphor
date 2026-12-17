@@ -259,7 +259,7 @@ function render() {
   $('#add-group').disabled = S.groups.length >= 7;
   fillGroupSelect();
 }
-const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
+const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['spl', 'Sound level', 'Ses seviyesi'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
   ['study', 'Focus', 'Odak'], ['move', 'Move', 'Hareket'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
   ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
   ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];

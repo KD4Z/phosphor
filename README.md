@@ -83,6 +83,7 @@ The other pages, shown here in the VFD look:
 |---|---|
 | ![Clock](media/clock.gif) | **Clock.** Big segment digits, date, battery, 12 or 24 hour. Alarm: tap the bell for every day, weekdays, one time or off, tap the alarm hours (+1) or minutes (+5) to set it; pick single days on the settings page. It wakes you with the radio: tap for ten more minutes, hold to stop it. |
 | ![Weather](media/weather.gif) | **Weather.** Now and the next three days for your city ([Open-Meteo](https://open-meteo.com), no key). Tap for the days after. |
+| | **Sound level.** The microphone as a sound level meter: big digits, the loudest level of the last 10 seconds, A or C weighting (IEC 61672), and a peak-hold spectrum. Tap to start (the radio pauses and comes back when you leave), hold the digits to calibrate against a reference meter. Not lab grade. |
 | ![Timer](media/timer.gif) | **Timer.** Add or remove 1, 5 or 10 minutes by touch, up to 99; it rings at the end. |
 | ![Study](media/study.gif) | **Focus timer.** Pomodoro rounds in a little study room. |
 | ![Move](media/move.png) | **Move.** 25 minutes of sitting, then it beeps and asks you to walk for 5. It runs on under the other pages, comes up by itself when it is time and stops at night. In a [small study](https://pubmed.ncbi.nlm.nih.gov/36728338/) (Columbia, 2023, 11 adults) five minutes of easy walking every half hour lowered blood sugar and blood pressure. |
@@ -196,9 +197,10 @@ The main endpoints, plain HTTP on your local network (`GET /status` also tells y
 |---|---|
 | `GET /status` | JSON status (IP, page, battery, ...) |
 | `GET /screen` | the current screen, raw RGB565 640×172 |
-| `POST /page` `name=clock\|radio\|weather\|timer\|study\|move\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
+| `POST /page` `name=clock\|radio\|spl\|weather\|timer\|study\|move\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
 | `POST /cmd` `name=radio arg=next\|stop\|toggle\|<index>` | radio control (also `vol`, `alarm`, `timer`) |
 | `POST /cmd` `name=alarm arg=<HH:MM>\|on\|off\|daily\|weekdays\|days\|once\|snooze\|stop` | the alarm; `days` are the ones picked in the settings (`days=135` is Monday, Wednesday, Friday) |
+| `POST /cmd` `name=spl arg=start\|stop\|a\|c\|cal<dB>\|offset<dB>` | sound level meter; `cal82.5` = the reference meter reads 82.5 dB now |
 | `POST /cmd` `name=move arg=start\|pause\|reset\|skip` | the 25/5 movement reminder |
 | `POST /cmd` `name=theme arg=vfd\|c64\|amiga\|atari` | change the look |
 | `POST /cmd` `name=app arg=fener\|blackjack\|runner\|level\|coin\|breathe\|score\|lamp\|close` | open an app or game, or close it |

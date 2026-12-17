@@ -9,6 +9,7 @@
 #define I2S_BCLK_PIN 15
 #define I2S_LRC_PIN 46
 #define I2S_DOUT_PIN 45
+#define I2S_DIN_PIN 6        // ES7210 microphone ADC data (read by Mic.cpp)
 #define ES8311_ADDR 0x18
 #define CODEC_VOLUME 80      // DAC level; the stream volume does the rest (80 = loud, clean on this speaker)
 
@@ -477,7 +478,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
   // No setAudioTaskCore(0) here: the constructor already starts the audio task on core 0. The call stops and restarts it, and
   // both tasks share one static TCB and stack, so a delete that was still pending when the new task was created corrupted
   // the scheduler lists (IDLE0 stack canary / uxListRemove panic at boot, depending on layout and timing).
-  if (!audio->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN, I2S_MCLK_PIN)) {
+  if (!audio->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN, I2S_MCLK_PIN, I2S_DIN_PIN)) {
     Serial.println("radio: I2S pinout failed");
   }
   audio->forceMono(true);  // one speaker
@@ -490,6 +491,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
 }
 
 bool Radio_Ready() { return ready; }
+i2s_chan_handle_t Radio_RxHandle() { return audio ? audio->getRxHandle() : nullptr; }
 
 void Radio_Play(int idx)
 {
