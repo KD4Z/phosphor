@@ -454,4 +454,37 @@ struct HistoryReader {
   }
 };
 
+// GET /swd/rest/stats/station/{id}: the whole history as one row per day (stats_day, since the station started; also
+// stats_week / _month / _year / _alltime, ignored). Row = date, then groups of avg/max/min (pressure, temperature, humidity,
+// ...), the rain total of the day in mm at column 28. The sum of the rows of the newest year is the rain this year so far.
+struct YearReader {
+  static constexpr int COL_RAIN = 28;
+  int year = 0;      // of last_ob_day_local, the newest day with data
+  float sum = 0;     // mm
+  int rows = 0;      // rows of that year counted
+  int row = -1, row_year = 0;
+  Json json;
+  YearReader() : json(&YearReader::onValue, this) {}
+  void feed(const char *p, size_t len) { json.feed(p, len); }
+  bool ok() const { return year > 0 && rows > 0; }
+
+  static void onValue(void *u, const Json &j, const char *key, const char *val, bool is_str)
+  {
+    YearReader &r = *(YearReader *)u;
+    if (is_str && !j.inArray() && !strcmp(key, "last_ob_day_local")) {
+      r.year = atoi(val);
+      return;
+    }
+    if (!j.inArray() || strcmp(j.name(1), "stats_day") || j.idx(1) < 0) return;
+    int col = j.idx(0), row = j.idx(1);
+    if (row != r.row) r.row = row, r.row_year = 0;
+    if (col == 0 && is_str) {
+      r.row_year = atoi(val);
+    } else if (col == COL_RAIN && !is_str && r.year > 0 && r.row_year == r.year && strcmp(val, "null")) {
+      r.sum += (float)atof(val);
+      r.rows++;
+    }
+  }
+};
+
 }  // namespace tempest

@@ -17,6 +17,7 @@ using namespace tempest;
 #define HOST "https://swd.weatherflow.com/swd/rest/"
 #define OBS_MS (60 * 1000UL)
 #define FORECAST_MS (30 * 60 * 1000UL)
+#define YEAR_MS (6 * 60 * 60 * 1000UL)  // the statistics answer holds every day since the station started: not often
 #define BACKOFF_MAX_MS (2 * 60 * 1000UL)
 #define LOW_HEAP_WAIT_MS (15 * 1000UL)
 // The TLS buffers live in PSRAM (TlsPsram); what still comes from internal RAM (sockets, the task) fits in much less than
@@ -162,6 +163,23 @@ static bool fetchObs()
   return ok;
 }
 
+static bool fetchYear()
+{
+  YearReader *r = new YearReader();
+  int code = get("stats/station/" + String(settings::tempestStation()), [](void *u, const char *p, size_t n) { ((YearReader *)u)->feed(p, n); }, r);
+  bool ok = code == 200 && r->ok();
+  if (ok) {
+    xSemaphoreTake(mx, portMAX_DELAY);
+    cur.rain_year = r->sum;
+    cur.has_year = true;
+    rev++;
+    xSemaphoreGive(mx);
+  }
+  Serial.printf("tempest: year %d (%d days, %.1f mm)\n", code, r->rows, r->sum);
+  delete r;
+  return ok;
+}
+
 static bool fetchForecast()
 {
   ForecastReader *r = new ForecastReader();
@@ -192,8 +210,8 @@ static void tempestTask(void *)
 {
   // Same wait as the weather task: the first DNS lookup must not collide with SNTP's.
   for (uint32_t t0 = millis(); sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && millis() - t0 < SNTP_WAIT_MS;) delay(500);
-  uint32_t reset_for = 0, forecast_at = 0, backoff = OBS_MS;
-  bool have_forecast = false, hist_done = false;
+  uint32_t reset_for = 0, forecast_at = 0, year_at = 0, backoff = OBS_MS;
+  bool have_forecast = false, hist_done = false, have_year = false;
   int hist_tries = 0;
   for (;;) {
     uint32_t ver = settings::version();
@@ -226,7 +244,7 @@ static void tempestTask(void *)
       rev++;
       xSemaphoreGive(mx);
       reset_for = station;
-      have_forecast = hist_done = false;
+      have_forecast = hist_done = have_year = false;
       hist_tries = 0;
     }
     if (!hist_done && hist_tries++ < 3) {  // backfill the trend; a few tries (a bad token or a station without a Tempest gives up)
@@ -248,6 +266,11 @@ static void tempestTask(void *)
       forecast_at = millis();
       have_forecast = fetchForecast();
       if (!have_forecast) forecast_at = millis() - FORECAST_MS + 60000;  // again in a minute
+    }
+    if (ok && (!have_year || millis() - year_at >= YEAR_MS)) {
+      year_at = millis();
+      have_year = fetchYear();
+      if (!have_year) year_at = millis() - YEAR_MS + 10 * 60000UL;  // again in ten minutes
     }
     backoff = ok ? OBS_MS : min(backoff * 2, BACKOFF_MAX_MS);  // 60 s, then 2 minutes at most (the weak Wi-Fi of a desk drops out for a while)
     pause(backoff, ver);

@@ -106,6 +106,27 @@ static void testHistory(size_t piece)
   CHECK(c.v[1].first == 1700000120);
 }
 
+static std::string stats()
+{
+  std::string s = "{\"station_id\":22878,\"type\":\"station_stats\",\"first_ob_day_local\":\"2022-12-19\",\"last_ob_day_local\":\"2026-12-17\",\"stats_day\":[";
+  const char *days[] = { "2025-12-31", "2026-01-01", "2026-06-10", "2026-12-16", "2026-12-17" };
+  const char *rain[] = { "9.5", "1.5", "null", "0", "1.62907" };
+  for (int i = 0; i < 5; i++) {
+    s += std::string(i ? "," : "") + "[\"" + days[i] + "\",985.8,988.0,983.8,-0.1,3.8,-3.3,93,97,77,17219,116932,0,0.9,7.57,0.0,143,975,0,0.2,2.48,0.0,74,15,0,null,1062,2.6," + rain[i] + "," + rain[i] + ",49,49,1,1]";
+  }
+  // the other sections have the same shape and must not be counted
+  return s + "],\"stats_week\":[[\"2026-12-14\",985.8,988.0,983.8,-0.1,3.8,-3.3,93,97,77,17219,116932,0,0.9,7.57,0.0,143,975,0,0.2,2.48,0.0,74,15,0,null,1062,2.6,50,50,49,49,1,1]]}";
+}
+
+static void testYear(size_t piece)
+{
+  YearReader r;
+  feedSplit(r, stats(), piece);
+  CHECK(r.ok() && r.year == 2026);
+  CHECK(r.rows == 3);  // 1 Jan, 16 and 17 Dec; the 2025 row, the null and the weekly row do not count
+  NEAR(r.sum, 1.5 + 0 + 1.62907);
+}
+
 static void testTrend()
 {
   TrendRing t;
@@ -166,6 +187,7 @@ int main()
     testObs(piece);
     testForecast(piece);
     testHistory(piece);
+    testYear(piece);
   }
   testTrend();
   testInterpolateScale();

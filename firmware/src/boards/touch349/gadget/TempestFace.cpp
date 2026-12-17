@@ -244,9 +244,15 @@ void TempestFace_Draw(const TempestNow &n, const TempestTrend &trend, int span, 
     const char *ru = f ? "IN" : "MM";
     if (ux + textWidth(ru, 2) <= W - 8) text(ru, ux, 36 + 8, 2, DIM_INK);  // on the digits' line, bottoms level
     else text(ru, rx, 66, 2, DIM_INK);  // the wide machine fonts leave no room: under them
-    text((String("1H ") + mm(n.rain_hour)).c_str(), rx, 90, 2, main);
-    text((String(L("YEST ", "DÜN ")) + mm(n.rain_yday)).c_str(), rx, 110, 2, main);
-    if (n.rain_chance >= 0) text((String(L("CH ", "İH ")) + percent(n.rain_chance)).c_str(), rx, 134, 2, main);
+    // A line "LABEL value"; the wide machine fonts shorten the label when it would run off the screen.
+    auto line = [&](const char *label, const char *shortLabel, const String &v, int y) {
+      String full = String(label) + " " + v;
+      text((rx + textWidth(full.c_str(), 2) <= W - 6 ? full : String(shortLabel) + " " + v).c_str(), rx, y, 2, main);
+    };
+    line("1H", "1H", mm(n.rain_hour), 86);
+    line(L("YEST", "DÜN"), L("YST", "DN"), mm(n.rain_yday), 104);
+    if (n.has_year) line("YTD", "YTD", f ? num(mmToIn(n.rain_year), 1) : num(n.rain_year, 0), 122);
+    if (n.rain_chance >= 0) line(L("CH", "İH"), L("CH", "İH"), percent(n.rain_chance), 140);
   }
 
   // ---- state ----

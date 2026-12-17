@@ -16,6 +16,8 @@ struct TempestNow {
   int wind_dir = 0;         // degrees the wind blows from
   int8_t press_trend = 0;   // -1 falling, 0 steady, 1 rising
   float rain_day = 0, rain_hour = 0, rain_yday = 0;
+  float rain_year = 0;      // mm since 1 January (from the station statistics)
+  bool has_year = false;
   bool has_day = false;     // hi / lo / rain_chance known (forecast)
   float hi = 0, lo = 0;
   int rain_chance = -1;     // % in the next hours, -1 = not known
