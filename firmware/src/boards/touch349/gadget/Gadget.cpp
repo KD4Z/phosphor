@@ -19,6 +19,8 @@
 #include "Px.h"
 #include "Snowglobe.h"
 #include "Radio.h"
+#include "Mic.h"
+#include "SplFace.h"
 #include "RadioFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
@@ -49,6 +51,7 @@ struct PageInfo {
 static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
   { Mode::Radio, "radio", "RADIO", "RADYO", true },
+  { Mode::Spl, "spl", "SOUND LEVEL", "SES SEVİYESİ", true },
   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
   { Mode::Tempest, "tempest", "TEMPEST", "TEMPEST", true },
   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
@@ -143,6 +146,7 @@ struct Hint {
 static const Hint HINTS[] = {
   { Mode::Clock, "TAP THE BELL: EVERY DAY, ONE TIME, OFF", "ZİLE DOKUN: HER GÜN, TEK SEFER, KAPALI" },
   { Mode::Radio, "TAP: PLAY / STOP", "DOKUN: ÇAL / DURDUR" },
+  { Mode::Spl, "TAP: START / STOP  HOLD: CALIBRATE", "DOKUN: BAŞLAT / DURDUR  BASILI: AYAR" },
   { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "SAĞA/SOLA KAYDIR: SAYFA" },
   { Mode::Tempest, "TAP: TREND 12 H / 24 H / OFF", "DOKUN: EĞİLİM 12 S / 24 S / KAPALI" },
   { Mode::Timer, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
@@ -1035,6 +1039,8 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_m = prefs.getUChar("al_m", 30);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
   Radio_Begin(bus, amp);
+  Mic_Begin(bus, Radio_RxHandle());
+  SplFace_Begin();
   Radio_SetVolume(prefs.getUChar("volume", 30));
   int st = prefs.getUChar("st2", 6);
   if (st < settings::stationCount()) {
@@ -1170,7 +1176,7 @@ static bool saverResting()
 
 static void cpuTick()
 {
-  uint32_t mhz = saverResting() && !Radio_On() ? SAVER_CPU_MHZ : FULL_CPU_MHZ;
+  uint32_t mhz = saverResting() && !Radio_On() && !Mic_Running() ? SAVER_CPU_MHZ : FULL_CPU_MHZ;
   static uint32_t now_mhz = FULL_CPU_MHZ;
   if (mhz == now_mhz) return;
   now_mhz = mhz;
@@ -1254,6 +1260,7 @@ void Gadget_Tick(const DateTime &now)
     }
   }
   timerTick();
+  SplFace_Tick();
   Apps_Tick();
   Study_Tick();
   moveTick(now);
@@ -1262,7 +1269,7 @@ void Gadget_Tick(const DateTime &now)
 
 bool Gadget_Draws(Mode m)
 {
-  return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Tempest || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
+  return m == Mode::Clock || m == Mode::Radio || m == Mode::Spl || m == Mode::Weather || m == Mode::Tempest || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
          m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App ||
          m == Mode::Move;
@@ -1273,6 +1280,7 @@ void Gadget_Render(const DateTime &now)
   switch (state.mode) {
     case Mode::Clock: drawClock(now); break;
     case Mode::Radio: drawRadio(now); break;
+    case Mode::Spl: SplFace_Draw(); break;
     case Mode::Weather: drawWeather(); break;
     case Mode::Tempest: drawTempest(); break;
     case Mode::Timer: drawTimer(); break;
@@ -1332,6 +1340,7 @@ static uint32_t frameMsBase(Mode m)
   switch (m) {
     case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
     case Mode::Radio: return SettingsUi_RadioMs();  // user setting: slower redraws help streams that stutter
+    case Mode::Spl: return SplFace_FrameMs();
     case Mode::Weather: return 60;
     case Mode::Tempest: return 1000;  // still picture; a tap's banner already asks for 100 ms (Gadget_FrameMs)
     case Mode::Aquarium: return 50;
@@ -1544,6 +1553,8 @@ void Gadget_Gesture(Gesture g, int x, int y)
         Wave_Hold();
       } else if (state.mode == Mode::Radio) {
         RadioFace_Hold(x, y);
+      } else if (state.mode == Mode::Spl) {
+        SplFace_Hold(x, y);
       } else if (state.mode == Mode::Settings) {
         SettingsUi_Hold();
       }
@@ -1552,6 +1563,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
       switch (state.mode) {
         case Mode::Clock: tapClock(x, y); break;
         case Mode::Radio: tapRadio(x, y); break;
+        case Mode::Spl: SplFace_Tap(x, y); break;
         case Mode::Weather:  // the next days for 12 s; a second tap goes back
           forecast_until = forecast_until && (int32_t)(millis() - forecast_until) < 0 ? 0 : millis() + 12000;
           break;
@@ -1612,6 +1624,7 @@ String Gadget_Command(const String &name, const String &arg)
     else if (!Apps_Open(arg.c_str())) return "{\"error\":\"unknown app\"}";
     return "{\"ok\":true}";
   }
+  if (name == "spl") return SplFace_Command(arg);  // see SplFace.h
   if (name == "radiotest") {  // settings page: play a stream before adding it
     if (arg.startsWith("http")) Radio_PlayUrl(arg.c_str());
     else Radio_Stop();
