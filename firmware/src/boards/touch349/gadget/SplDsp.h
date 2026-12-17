@@ -14,6 +14,7 @@ namespace spl {
 constexpr int BANDS = 19;           // half octaves, 31.5 Hz .. 16 kHz
 constexpr float FS = 48000.0f;
 constexpr int BLOCK = 1200;         // samples per result (25 ms)
+constexpr int CHUNK = 128;          // samples the band filters take at a time (small: internal RAM is scarce)
 constexpr int BUCKET_BLOCKS = 4;    // blocks per maximum bucket (100 ms)
 constexpr int BUCKETS = 100;        // 10 s of buckets
 constexpr float FLOOR_DB = -120.0f;
@@ -92,16 +93,42 @@ struct Weighting {
   }
 };
 
+// Each band is two cascaded band-pass sections (4th order): Q 1.84 each keeps the -3 dB point of neighbouring bands crossing
+// (a tone between two centres lights both), with about 8.6 / 19 / 26 dB less in the bands 1 / 2 / 3 steps away (one section
+// at Q 2.8 gave 6.9 / 12.6 / 17).
+constexpr int SECTIONS = 2;
+constexpr double BAND_Q = 1.84;
+
+// The low bands do not need 48 kHz: they run on a decimated copy of the signal, which cuts the work by more than half (and
+// keeps the 31.5 Hz filter well conditioned in float). Tier t runs at FS / 2^t:
+//   tier 0 (48 kHz): bands 16..18 (8 kHz and up)     tier 1 (24 kHz): bands 13..15 (2.8 .. 5.7 kHz)
+//   tier 2 (12 kHz): bands 9..12 (710 Hz .. 2 kHz)   tier 3 (6 kHz):  bands 0..8 (31.5 .. 500 Hz)
+constexpr int TIERS = 4;
+constexpr int TIER_FIRST[TIERS] = { 16, 13, 9, 0 }, TIER_END[TIERS] = { 19, 16, 13, 9 };
+constexpr int tierOf(int band) { return band <= 8 ? 3 : band <= 12 ? 2 : band <= 15 ? 1 : 0; }
+
 inline float bandCenter(int i) { return 31.5f * powf(2.0f, i * 0.5f); }
 
-inline Biquad bandPass(double f0, double q)
+inline Biquad bandPass(double f0, double q, double fs = FS)
 {
-  double w0 = 2 * M_PI * f0 / FS, alpha = sin(w0) / (2 * q), a0 = 1 + alpha;
+  double w0 = 2 * M_PI * f0 / fs, alpha = sin(w0) / (2 * q), a0 = 1 + alpha;
   Biquad b;
   b.b0 = (float)(alpha / a0);
   b.b1 = 0;
   b.b2 = (float)(-alpha / a0);
   b.a1 = (float)(-2 * cos(w0) / a0);
+  b.a2 = (float)((1 - alpha) / a0);
+  return b;
+}
+
+inline Biquad lowPass(double fc, double q, double fs)
+{
+  double w0 = 2 * M_PI * fc / fs, alpha = sin(w0) / (2 * q), a0 = 1 + alpha, c = cos(w0);
+  Biquad b;
+  b.b0 = (float)((1 - c) / 2 / a0);
+  b.b1 = (float)((1 - c) / a0);
+  b.b2 = b.b0;
+  b.a1 = (float)(-2 * c / a0);
   b.a2 = (float)((1 - alpha) / a0);
   return b;
 }
@@ -113,7 +140,13 @@ class Meter {
   void begin()
   {
     wt.design(a_weighting);
-    for (int i = 0; i < BANDS; i++) bands[i] = bandPass(bandCenter(i), 2.8);
+    for (int i = 0; i < BANDS; i++)
+      for (int s = 0; s < SECTIONS; s++) bands[i][s] = bandPass(bandCenter(i), BAND_Q, FS / (1 << tierOf(i)));
+    for (int d = 0; d < TIERS - 1; d++) {  // 4th order Butterworth at a sixth of the rate it takes in
+      double rate = FS / (1 << d);
+      lp[d][0] = lowPass(rate / 6, 0.5412, rate);
+      lp[d][1] = lowPass(rate / 6, 1.3066, rate);
+    }
     reset();
   }
 
@@ -131,11 +164,17 @@ class Meter {
   {
     wt.clear();
     for (int i = 0; i < BANDS; i++) {
-      bands[i].clear();
+      for (int s = 0; s < SECTIONS; s++) bands[i][s].clear();
+    for (int d = 0; d < TIERS - 1; d++) {
+      lp[d][0].clear();
+      lp[d][1].clear();
+      ph[d] = 0;
+    }
       band_db[i] = FLOOR_DB;
       energy[i] = 0;
     }
     power = 0;
+    held = 0;
     fast_db = FLOOR_DB;
     for (int i = 0; i < BUCKETS; i++) bucket[i] = FLOOR_DB;
     cur_bucket = 0;
@@ -153,12 +192,15 @@ class Meter {
       peak = fmaxf(peak, fabsf(s));
       float w = wt.run(s);
       power += (w * w - power) * alpha;
-      for (int i = 0; i < BANDS; i++) {
-        float y = bands[i].run(w);
-        energy[i] += y * y;
+      wbuf[held++] = w;
+      if (++n >= BLOCK) {
+        runBands();
+        endBlock();
+      } else if (held >= CHUNK) {
+        runBands();
       }
-      if (++n >= BLOCK) endBlock();
     }
+    runBands();
   }
 
   float fastDb() const { return fast_db; }  // dB re full scale RMS (a full-scale sine is -3 dB)
@@ -172,11 +214,58 @@ class Meter {
   bool clipping() const { return clip_left > 0; }
 
  private:
+  // The band filters run one band at a time over the samples held so far (small chunks: internal RAM is scarce), each tier
+  // on its own decimated copy of the signal.
+  void runBands()
+  {
+    if (!held) return;
+    runTier(0, wbuf, held);
+    int m = decimate(0, wbuf, held, t1);
+    runTier(1, t1, m);
+    m = decimate(1, t1, m, t2);
+    runTier(2, t2, m);
+    m = decimate(2, t2, m, t3);
+    runTier(3, t3, m);
+    held = 0;
+  }
+
+  void runTier(int tier, const float *x, int m)
+  {
+    for (int i = TIER_FIRST[tier]; i < TIER_END[tier]; i++) {
+      Biquad f = bands[i][0], g = bands[i][1];
+      float e = 0;
+      for (int k = 0; k < m; k++) {
+        float y = g.run(f.run(x[k]));
+        e += y * y;
+      }
+      bands[i][0] = f;
+      bands[i][1] = g;
+      energy[i] += e;
+    }
+  }
+
+  // Low-pass, then keep every second sample (tier d to tier d + 1). Returns how many came out.
+  int decimate(int d, const float *in, int m, float *out)
+  {
+    Biquad a = lp[d][0], b = lp[d][1];
+    int o = 0;
+    for (int k = 0; k < m; k++) {
+      float y = b.run(a.run(in[k]));
+      if (++ph[d] >= 2) {
+        ph[d] = 0;
+        out[o++] = y;
+      }
+    }
+    lp[d][0] = a;
+    lp[d][1] = b;
+    return o;
+  }
+
   void endBlock()
   {
     fast_db = 10 * log10f(power / (32768.0f * 32768.0f) + 1e-12f);
     for (int i = 0; i < BANDS; i++) {
-      band_db[i] = 10 * log10f(energy[i] / n / (32768.0f * 32768.0f) + 1e-12f);
+      band_db[i] = 10 * log10f(energy[i] / (n >> tierOf(i)) / (32768.0f * 32768.0f) + 1e-12f);
       energy[i] = 0;
     }
     if (peak >= CLIP_LEVEL) clip_left = CLIP_HOLD_BLOCKS;
@@ -193,8 +282,12 @@ class Meter {
 
   bool a_weighting = true;
   Weighting wt;
-  Biquad bands[BANDS];
+  Biquad bands[BANDS][SECTIONS];  // each band is identical band-pass sections in a row
   float energy[BANDS];
+  float wbuf[CHUNK], t1[CHUNK / 2 + 2], t2[CHUNK / 4 + 3], t3[CHUNK / 8 + 4];
+  Biquad lp[TIERS - 1][2];
+  int ph[TIERS - 1] = { 0, 0, 0 };
+  int held = 0;
   volatile float band_db[BANDS];
   float power = 0;
   volatile float fast_db = FLOOR_DB;

@@ -2,7 +2,7 @@
 
 // The microphone of the 3.49 bar as a sound level source: ES7210 ADC (MIC1 / MIC2 inputs) on the I2S pins the radio
 // already drives (it is a slave on the same MCLK / BCLK / LRCK; its data line is GPIO6). The audio library opens the
-// I2S port full duplex, so this only reads the receive side. A task on core 1 reads and runs the DSP (SplDsp.h) while
+// I2S port full duplex, so this only reads the receive side. A task on core 0 reads and runs the DSP (SplDsp.h) while
 // measuring is on; levels are dB relative to full scale, the calibration offset is added by the page.
 
 #include <Arduino.h>
@@ -26,6 +26,8 @@ float Mic_LevelDb();         // weighted Fast level, dB re full scale
 float Mic_MaxDb();           // largest Fast level of the last 10 s
 float Mic_BandDb(int i);     // weighted band level, i in 0..spl::BANDS-1
 bool Mic_Clipping();         // the input hit full scale in the last second
+uint32_t Mic_DspUs();      // filtering time per block (smoothed), microseconds; a block is 25000 us of audio
+uint32_t Mic_DspPeakUs();  // the longest block since start
 uint32_t Mic_Blocks();       // blocks measured since start (0 = nothing yet)
 
 // Bring-up helpers: the PGA gain step (0..14 = 0, 3, ... 30, 33, 34.5, 36, 37.5 dB), which slot carries the mic
