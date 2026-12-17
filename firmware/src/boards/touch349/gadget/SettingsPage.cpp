@@ -116,6 +116,22 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   </section>
 
   <section>
+    <h2 id="t-tp">Tempest weather station</h2>
+    <p class="hint" id="t-tp-hint" style="margin:0 0 12px">Shows your own station on the Tempest page. Get a personal access token at tempestwx.com under Settings &gt; Data Authorizations. It stays on the device and is never shown here again.</p>
+    <label id="t-tp-token">Access token</label>
+    <input id="tp-token" type="password" autocomplete="off" spellcheck="false" style="margin-bottom:10px">
+    <div class="row">
+      <button class="shrink" id="tp-find"><span id="t-tp-find">Find my stations</span></button>
+      <button class="shrink" id="tp-clear"><span id="t-tp-clear">Remove token</span></button>
+    </div>
+    <ul class="results" id="tp-res"></ul>
+    <label id="t-tp-id" style="margin-top:12px">Station id</label>
+    <input id="tp-id" type="text" inputmode="numeric" autocomplete="off" placeholder="12345">
+    <p class="current" id="tp-name" style="margin-top:10px"></p>
+    <p class="hint" id="tp-status"></p>
+  </section>
+
+  <section>
     <h2 id="t-pomo">Focus timer (minutes)</h2>
     <div class="grid3">
       <div><label id="t-focus">Focus</label><input id="focus" type="number" min="1" max="180"></div>
@@ -168,7 +184,8 @@ const TR = {
   't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-saver': 'Pil tasarrufu (az ışık, yavaş sahneler)', 't-saver-low': '%20 altında', 't-saver-on': 'Açık', 't-saver-off': 'Kapalı',
   't-alarm': 'Alarm', 't-days': 'Çaldığı günler', 't-days-hint': 'Hiçbirini seçmezsen saatteki zil belirler: her gün, hafta içi, tek sefer ya da kapalı. Gün seçersen zilde onlar için de bir adım olur. Saati ve aç/kapa saat sayfasında.',
   't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
-  't-short': 'Kısa mola', 't-long': 'Uzun mola', 't-radio': 'Radyo',
+  't-short': 'Kısa mola', 't-tp': 'Tempest hava istasyonu', 't-tp-token': 'Erişim anahtarı (token)', 't-tp-id': 'İstasyon numarası', 't-tp-find': 'İstasyonlarımı bul', 't-tp-clear': 'Anahtarı sil',
+  't-tp-hint': 'Kendi istasyonunu Tempest sayfasında gösterir. Kişisel erişim anahtarını tempestwx.com üzerinden Settings > Data Authorizations bölümünden al. Cihazda kalır, burada bir daha gösterilmez.', 't-long': 'Uzun mola', 't-radio': 'Radyo',
   't-radio-hint': 'Her grup radyo ekranında bir buton (en çok 7). Aynı butona tekrar dokununca gruptaki sonraki istasyona geçer.',
   't-st-name': 'Ad (16 harf)', 't-into': 'Eklenecek grup', 't-codec': 'Cihaz sadece MP3 ve AAC yayınları çalar. ? işaretli istasyonlar biçimini bildirmiyor: önce deneyin.'
 };
@@ -177,10 +194,12 @@ document.querySelectorAll('[id^="t-"]').forEach(e => EN[e.id] = e.textContent);
 const W = {
   en: { search: 'Search', city: 'Search a city', st: 'Station name, genre or country', save: 'Save', saved: 'Saved. The device is updated.',
         add: 'Add', test: '▶ Test', group: '+ Group', del: 'Delete', none: 'No stations yet', found0: 'Nothing found', testing: 'Playing on the device…',
-        exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first' },
+        exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first',
+        tpNone: 'Not set up yet', tpToken: 'check the token', tpWait: 'Waiting for the first reading…', tpSaved: 'saved (type to replace)', tpOk: 'OK, last reading', tpAgo: 's ago', tpClear: 'Token removed after Save' },
   tr: { search: 'Ara', city: 'Şehir ara', st: 'İstasyon adı, tür ya da ülke', save: 'Kaydet', saved: 'Kaydedildi. Cihaz güncellendi.',
         add: 'Ekle', test: '▶ Dene', group: '+ Grup', del: 'Sil', none: 'Henüz istasyon yok', found0: 'Bulunamadı', testing: 'Cihazda çalıyor…',
-        exp: 'Listeyi dışa aktar', imp: 'Listeyi içe aktar', modeS: 'Ara', modeU: 'Yayın adresi', loading: 'Aranıyor…', unsaved: 'Henüz kaydedilmedi', try: 'önce dene' }
+        exp: 'Listeyi dışa aktar', imp: 'Listeyi içe aktar', modeS: 'Ara', modeU: 'Yayın adresi', loading: 'Aranıyor…', unsaved: 'Henüz kaydedilmedi', try: 'önce dene',
+        tpNone: 'Henüz kurulmadı', tpToken: 'anahtarı kontrol et', tpWait: 'İlk ölçüm bekleniyor…', tpSaved: 'kayıtlı (değiştirmek için yaz)', tpOk: 'Tamam, son ölçüm', tpAgo: 'sn önce', tpClear: 'Anahtar Kaydet’ten sonra silinir' }
 };
 const w = k => W[S.lang][k];
 
@@ -196,7 +215,7 @@ function parse(text) {
   return s;
 }
 function serialize() {
-  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nsaver=${S.saver || 0}\ndays=${S.days || ''}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
+  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nsaver=${S.saver || 0}\ndays=${S.days || ''}\nhide=${S.hide || ''}\ntempest_token=${S.tp_clear ? '-' : $('#tp-token').value.trim()}\ntempest_station=${S.tempest_station || ''}\ntempest_device=${S.tempest_device || ''}\ntempest_name=${S.tempest_name || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
   return t;
@@ -230,6 +249,7 @@ function render() {
   seg('saver', String(S.saver || '0'), v => { S.saver = v; render(); dirty(); });
   renderDays();
   renderPages();
+  renderTempest();
   texts();
   const box = $('#groups'); box.innerHTML = '';
   S.groups.forEach((g, gi) => {
@@ -259,7 +279,7 @@ function render() {
   $('#add-group').disabled = S.groups.length >= 7;
   fillGroupSelect();
 }
-const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
+const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['tempest', 'Tempest', 'Tempest'], ['timer', 'Timer', 'Sayaç'],
   ['study', 'Focus', 'Odak'], ['move', 'Move', 'Hareket'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
   ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
   ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];
@@ -292,6 +312,42 @@ function renderPages() {
     box.appendChild(l);
   });
 }
+function renderTempest() {
+  $('#tp-token').placeholder = S.tp_clear ? w('tpClear') : S.tempest_token_set === '1' ? w('tpSaved') : '';
+  if (document.activeElement !== $('#tp-id')) $('#tp-id').value = S.tempest_station || '';
+  $('#tp-name').textContent = S.tempest_name || '';
+}
+async function tpCmd(arg) {
+  const r = await fetch('/cmd', { method: 'POST', body: new URLSearchParams({ name: 'tempest', arg }) });
+  return r.json();
+}
+function tpText(j) {
+  if (!j.configured) return w('tpNone');
+  if (j.ok) return `${w('tpOk')}: ${j.age} ${w('tpAgo')}`;
+  if (j.code === 401 || j.code === 403) return `HTTP ${j.code}: ${w('tpToken')}`;
+  return j.code && j.code !== 200 ? 'HTTP ' + j.code : w('tpWait');
+}
+async function tpRefresh() { try { $('#tp-status').textContent = tpText(await tpCmd('status')); } catch (e) {} }
+$('#tp-token').oninput = () => { S.tp_clear = false; dirty(); };
+$('#tp-clear').onclick = () => { S.tp_clear = true; $('#tp-token').value = ''; renderTempest(); dirty(); };
+$('#tp-id').oninput = () => { S.tempest_station = $('#tp-id').value.replace(/\D/g, ''); S.tempest_device = ''; S.tempest_name = ''; renderTempest(); dirty(); };
+$('#tp-find').onclick = async () => {
+  const ul = $('#tp-res'); ul.innerHTML = `<li>${w('loading')}</li>`;
+  if (!(await saveAll())) { ul.innerHTML = ''; return; }
+  try {
+    let j = await tpCmd('stations');
+    for (let i = 0; i < 25 && j.busy; i++) { await new Promise(r => setTimeout(r, 700)); j = await tpCmd('status'); }
+    ul.innerHTML = '';
+    (j.stations || []).forEach(s => {
+      const li = document.createElement('li');
+      li.innerHTML = `${esc(s.name)}<small>${s.id}</small>`;
+      li.onclick = () => { S.tempest_station = String(s.id); S.tempest_device = String(s.device_id || ''); S.tempest_name = s.name; ul.innerHTML = ''; renderTempest(); dirty(); };
+      ul.appendChild(li);
+    });
+    if (!ul.children.length) ul.innerHTML = `<li>${j.error || (j.code && j.code !== 200 ? 'HTTP ' + j.code + (j.code === 401 || j.code === 403 ? ': ' + w('tpToken') : '') : w('found0'))}</li>`;
+  } catch (e) { ul.innerHTML = `<li>${esc(e.message)}</li>`; }
+};
+setInterval(tpRefresh, 5000);
 function fillGroupSelect() {
   const sel = $('#st-group'), keep = sel.value;
   sel.innerHTML = S.groups.map((g, i) => `<option value="${i}">${esc(g.key)} · ${esc(g.name)}</option>`).join('');
@@ -391,19 +447,26 @@ $('#import-file').onchange = async e => {
   if (s.groups.length) { S.groups = s.groups; S.stations = s.stations; render(); dirty(); }
 };
 
-$('#save').onclick = async () => {
+async function saveAll() {
   try {
     const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Phosphor': '1' }, body: serialize() });
     const t = await r.text();
-    r.ok ? status(w('saved'), 'ok') : status(t, 'err');
-  } catch (e) { status(e.message, 'err'); }
-};
+    if (r.ok) {
+      const had = $('#tp-token').value.trim();  // the device keeps the token; the page never holds it again
+      if (S.tp_clear) S.tempest_token_set = '0'; else if (had) S.tempest_token_set = '1';
+      S.tp_clear = false; $('#tp-token').value = '';
+      renderTempest(); status(w('saved'), 'ok'); tpRefresh();
+    } else status(t, 'err');
+    return r.ok;
+  } catch (e) { status(e.message, 'err'); return false; }
+}
+$('#save').onclick = saveAll;
 
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);
   Object.assign(S, s);
   $('#focus').value = S.focus; $('#short').value = S.short; $('#long').value = S.long;
-  render(); status('');
+  render(); status(''); tpRefresh();
 });
 </script>
 </body>

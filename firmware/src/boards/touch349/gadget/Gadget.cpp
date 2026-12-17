@@ -29,6 +29,8 @@
 #include "Vfd.h"
 #include "Wave.h"
 #include "Weather.h"
+#include "Tempest.h"
+#include "TempestFace.h"
 
 using namespace vfd;
 
@@ -48,6 +50,7 @@ static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
   { Mode::Radio, "radio", "RADIO", "RADYO", true },
   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
+  { Mode::Tempest, "tempest", "TEMPEST", "TEMPEST", true },
   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
   { Mode::Study, "study", "FOCUS", "ODAK", true },
   { Mode::Move, "move", "MOVE", "HAREKET", true },
@@ -68,6 +71,7 @@ static constexpr int PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
 static bool pageInRing(int i)
 {
   const PageInfo &p = PAGES[i];
+  if (p.mode == Mode::Tempest && !settings::tempestConfigured()) return false;  // no dead page while it is not set up
   if ((p.mode == Mode::Play || p.mode == Mode::Tools) && Apps_Count(p.mode) == 0) return false;
   return !(p.can_hide && settings::pageHidden(p.key));
 }
@@ -140,6 +144,7 @@ static const Hint HINTS[] = {
   { Mode::Clock, "TAP THE BELL: EVERY DAY, ONE TIME, OFF", "ZİLE DOKUN: HER GÜN, TEK SEFER, KAPALI" },
   { Mode::Radio, "TAP: PLAY / STOP", "DOKUN: ÇAL / DURDUR" },
   { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "SAĞA/SOLA KAYDIR: SAYFA" },
+  { Mode::Tempest, "TAP: TREND 12 H / 24 H / OFF", "DOKUN: EĞİLİM 12 S / 24 S / KAPALI" },
   { Mode::Timer, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
   { Mode::Study, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
   { Mode::Move, "TAP: 25 MIN SIT, 5 MIN MOVE", "DOKUN: 25 DK OTUR, 5 DK YÜRÜ" },
@@ -929,6 +934,18 @@ static void drawWeather()
   }
 }
 
+static int tempest_span = 1;  // 0 = trend of 12 h (6 h each side), 1 = 24 h, 2 = none
+
+static void drawTempest()
+{
+  if (!settings::tempestConfigured()) {  // opened by name before the token and station are set
+    TempestFace_Setup((state.name + ".local/settings").c_str());
+    return;
+  }
+  TempestNow n = Tempest_Get();
+  TempestFace_Draw(n, Tempest_Trend(), tempest_span, settings::tempestName());
+}
+
 static const int8_t COUNT_STEPS[] = { -1, 1, 5, 10 };
 static const char *const COUNT_LABELS_TR[] = { "-1 DK", "+1 DK", "+5 DK", "+10 DK", "SIFIR" };
 static const char *const COUNT_LABELS_EN[] = { "-1 MIN", "+1 MIN", "+5 MIN", "+10 MIN", "RESET" };
@@ -1036,6 +1053,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
     prefs.remove("hints");
   }
   Weather_Begin();
+  Tempest_Begin();
   UpdateCheck_Begin([]() { return Radio_On(); });  // check only; waits while the radio plays
   Motion_Begin(bus);
 }
@@ -1043,7 +1061,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
 // Pages the auto page setting turns through: the ones that only show something.
 static bool ambient(Mode m)
 {
-  return m == Mode::Clock || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Fire ||
+  return m == Mode::Clock || m == Mode::Weather || m == Mode::Tempest || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Fire ||
          m == Mode::Sea || m == Mode::Wave || m == Mode::Lava;
 }
 
@@ -1228,7 +1246,9 @@ void Gadget_Tick(const DateTime &now)
     }
   }
   for (int i = 0; i < PAGE_COUNT; i++) {  // the page on screen was just hidden (web settings): back to the clock
-    if (PAGES[i].mode == state.mode && !pageInRing(i) && !ringing) {
+    // (the Tempest page opened by name before it is set up stays: it says where to set it up)
+    bool kept = PAGES[i].mode == Mode::Tempest && !settings::pageHidden("tempest");
+    if (PAGES[i].mode == state.mode && !pageInRing(i) && !kept && !ringing) {
       state.mode = Mode::Clock;
       state.dirty = true;
     }
@@ -1242,7 +1262,7 @@ void Gadget_Tick(const DateTime &now)
 
 bool Gadget_Draws(Mode m)
 {
-  return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
+  return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Tempest || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
          m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App ||
          m == Mode::Move;
@@ -1254,6 +1274,7 @@ void Gadget_Render(const DateTime &now)
     case Mode::Clock: drawClock(now); break;
     case Mode::Radio: drawRadio(now); break;
     case Mode::Weather: drawWeather(); break;
+    case Mode::Tempest: drawTempest(); break;
     case Mode::Timer: drawTimer(); break;
     case Mode::Aquarium: {
       WeatherNow w = Weather_Get();
@@ -1312,6 +1333,7 @@ static uint32_t frameMsBase(Mode m)
     case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
     case Mode::Radio: return SettingsUi_RadioMs();  // user setting: slower redraws help streams that stutter
     case Mode::Weather: return 60;
+    case Mode::Tempest: return 1000;  // still picture; a tap's banner already asks for 100 ms (Gadget_FrameMs)
     case Mode::Aquarium: return 50;
     case Mode::Snow:
     case Mode::Fire:
@@ -1533,6 +1555,12 @@ void Gadget_Gesture(Gesture g, int x, int y)
         case Mode::Weather:  // the next days for 12 s; a second tap goes back
           forecast_until = forecast_until && (int32_t)(millis() - forecast_until) < 0 ? 0 : millis() + 12000;
           break;
+        case Mode::Tempest:  // the trend behind the numbers: 12 h, 24 h, off
+          tempest_span = (tempest_span + 1) % 3;
+          if (tempest_span == 0) showBanner("TREND: 12 H", "EĞİLİM: 12 SAAT", 1500);
+          else if (tempest_span == 1) showBanner("TREND: 24 H", "EĞİLİM: 24 SAAT", 1500);
+          else showBanner("TREND: OFF", "EĞİLİM: KAPALI", 1500);
+          break;
         case Mode::Aquarium: Fishtank_Feed(x); break;
         case Mode::Snow: Snowglobe_Tap(x, y); break;
         case Mode::Fire: Fireplace_Tap(x, y); break;
@@ -1648,6 +1676,8 @@ String Gadget_Command(const String &name, const String &arg)
     } else if (arg.length()) {
       eggSet(arg.toInt());  // seconds
     }
+  } else if (name == "tempest") {  // settings page: "stations" (look up the account's stations) | "status"
+    return Tempest_Command(arg);
   } else if (name == "theme") {
     // the whole look: vfd | c64 | amiga | atari (or 0..3), empty = next; "natural" / "themed" = scene colors
     if (arg == "natural" || arg == "themed") {

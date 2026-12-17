@@ -6,7 +6,7 @@
 //   POST /text     text=..., title=..., ttl=seconds
 //   POST /image    multipart file in the board's frame format (RGB565 640x172), ttl=seconds
 //   POST /clock    back to the clock page
-//   POST /page     name=clock|radio|weather|timer|aquarium|...: show that page
+//   POST /page     name=clock|radio|weather|tempest|timer|aquarium|...: show that page
 //   POST /cmd      name=..., arg=...: board commands (radio, vol, alarm, timer, state)
 //   GET  /settings      settings page for boards that have one (city, language, radio list...)
 //   GET  /api/settings  the settings as text, one key=value per line
@@ -141,7 +141,7 @@ $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.hum
 static void sendStatus()
 {
   char json[960];
-  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "move" };
+  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "move", "tempest" };
   const char *mode = MODE_NAMES[(int)state.mode];
   uint32_t uh0, uh1;
   UpdateCheck_Heap(uh0, uh1);
@@ -287,7 +287,7 @@ static void setupRoutes()
 
   // Any page by name (see MODE_NAMES); the board's own pages included.
   server.on("/page", HTTP_POST, []() {
-    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "move" };
+    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "move", "tempest" };
     String name = server.arg("name");
     for (int i = 0; i < (int)(sizeof(NAMES) / sizeof(NAMES[0])); i++) {
       if (name == NAMES[i]) {

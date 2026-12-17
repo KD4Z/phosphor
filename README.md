@@ -83,6 +83,7 @@ The other pages, shown here in the VFD look:
 |---|---|
 | ![Clock](media/clock.gif) | **Clock.** Big segment digits, date, battery, 12 or 24 hour. Alarm: tap the bell for every day, weekdays, one time or off, tap the alarm hours (+1) or minutes (+5) to set it; pick single days on the settings page. It wakes you with the radio: tap for ten more minutes, hold to stop it. |
 | ![Weather](media/weather.gif) | **Weather.** Now and the next three days for your city ([Open-Meteo](https://open-meteo.com), no key). Tap for the days after. |
+| | **Tempest.** Readings from your own [Tempest](https://tempest.earth) station: temperature, feels-like, humidity, dew point, pressure with its trend, rain (today, last hour, yesterday, chance), and the wind as a compass rose with the speed in the middle. The temperature of the last and next 12 hours is a faint watermark behind the numbers (the forecast hatched). Tap: 12 h, 24 h or no trend. Needs a token (see Settings below); the page only appears in the swipe ring once it is set up. |
 | ![Timer](media/timer.gif) | **Timer.** Add or remove 1, 5 or 10 minutes by touch, up to 99; it rings at the end. |
 | ![Study](media/study.gif) | **Focus timer.** Pomodoro rounds in a little study room. |
 | ![Move](media/move.png) | **Move.** 25 minutes of sitting, then it beeps and asks you to walk for 5. It runs on under the other pages, comes up by itself when it is time and stops at night. In a [small study](https://pubmed.ncbi.nlm.nih.gov/36728338/) (Columbia, 2023, 11 adults) five minutes of easy walking every half hour lowered blood sugar and blood pressure. |
@@ -137,6 +138,9 @@ V2; V1 is untested: see the note at the top) and a USB-C data cable.
    name from step 2, for example `http://desk.local/settings`. If the phone cannot open `.local` addresses
    (some Android phones), use the board's IP address from **Settings > Wi-Fi**. There you set:
    - **City:** search by name; weather and the time zone follow it.
+   - **Tempest weather station:** your personal access token (tempestwx.com > Settings > Data Authorizations), then
+     **Find my stations** and pick one, or type the station id. The device keeps the token and never sends it back to
+     this page.
    - **Language:** English or Turkish screen texts.
    - **Clock:** 12 or 24 hour.
    - **Battery saver:** by itself below 20% (the default), always on, or off. It dims the screen, slows the scenes and
@@ -196,14 +200,15 @@ The main endpoints, plain HTTP on your local network (`GET /status` also tells y
 |---|---|
 | `GET /status` | JSON status (IP, page, battery, ...) |
 | `GET /screen` | the current screen, raw RGB565 640×172 |
-| `POST /page` `name=clock\|radio\|weather\|timer\|study\|move\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
+| `POST /page` `name=clock\|radio\|weather\|tempest\|timer\|study\|move\|hourglass\|aquarium\|snow\|fire\|sea\|wave\|lava\|tools\|play\|settings` | show a page |
 | `POST /cmd` `name=radio arg=next\|stop\|toggle\|<index>` | radio control (also `vol`, `alarm`, `timer`) |
 | `POST /cmd` `name=alarm arg=<HH:MM>\|on\|off\|daily\|weekdays\|days\|once\|snooze\|stop` | the alarm; `days` are the ones picked in the settings (`days=135` is Monday, Wednesday, Friday) |
 | `POST /cmd` `name=move arg=start\|pause\|reset\|skip` | the 25/5 movement reminder |
+| `POST /cmd` `name=tempest arg=stations\|status` | the settings page's station lookup and status of the Tempest page |
 | `POST /cmd` `name=theme arg=vfd\|c64\|amiga\|atari` | change the look |
 | `POST /cmd` `name=app arg=fener\|blackjack\|runner\|level\|coin\|breathe\|score\|lamp\|close` | open an app or game, or close it |
 | `POST /text` `text=... title=... ttl=60` | show a message |
-| `GET/POST /api/settings` | the settings as `key=value` lines (POST needs the header `X-Phosphor: 1`) |
+| `GET/POST /api/settings` | the settings as `key=value` lines (POST needs the header `X-Phosphor: 1`); the Tempest token is never returned |
 | `POST /update` | firmware update, needs the `X-Token` header (see above) |
 
 ## Security notes
@@ -213,7 +218,8 @@ The main endpoints, plain HTTP on your local network (`GET /status` also tells y
   browser cannot change them. Do not expose the device to the internet.
 - Firmware updates, renaming and Wi-Fi reset over the network need `OTA_TOKEN`; the published builds have none, so
   those are off.
-- There is no microphone code and no cloud account. The board talks to Open-Meteo (weather), NTP servers (time), the
+- There is no microphone code and no cloud account. The board talks to Open-Meteo (weather), NTP servers (time), the Tempest page (only once you save a token) to
+  `swd.weatherflow.com` (HTTPS; the token goes there as a header and nowhere else), the
   radio streams you choose (weather is fetched over plain HTTP) and, once a day, the installer page
   (`melihkoray.github.io`, HTTPS) to read the latest version number. The settings page in your phone's browser also
   talks to Open-Meteo geocoding and Radio Browser.

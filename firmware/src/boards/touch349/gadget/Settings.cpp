@@ -23,6 +23,8 @@ struct Values {
   int saver = 0;  // a Saver value
   uint8_t days = 0;  // alarm days, bit 0 = Monday
   String hide;    // comma list of hidden page keys
+  String t_token, t_name;  // Tempest station: personal access token, display name
+  uint32_t t_station = 0, t_device = 0;  // its ids (0 = not set); the device is the "ST" one the history comes from
   RadioGroup groups[MAX_GROUPS];
   int n_groups = 0;
   RadioStation stations[MAX_STATIONS];
@@ -55,7 +57,9 @@ static String clean(String s, int max_len)
   return s;
 }
 
-static String serialize(const Values &v)
+// for_file: the real token. The text GET /api/settings sends (any device on the LAN can read it) has it blank and only
+// says whether one is stored.
+static String serialize(const Values &v, bool for_file)
 {
   String out;
   out.reserve(256 + v.n_stations * 96);
@@ -75,6 +79,11 @@ static String serialize(const Values &v)
   out += "focus=" + String(v.focus) + "\n";
   out += "short=" + String(v.short_b) + "\n";
   out += "long=" + String(v.long_b) + "\n";
+  out += "tempest_token=" + (for_file ? v.t_token : String()) + "\n";
+  if (!for_file) out += String("tempest_token_set=") + (v.t_token.length() ? "1" : "0") + "\n";
+  out += "tempest_station=" + (v.t_station ? String(v.t_station) : String()) + "\n";
+  out += "tempest_device=" + (v.t_device ? String(v.t_device) : String()) + "\n";
+  out += "tempest_name=" + v.t_name + "\n";
   for (int i = 0; i < v.n_groups; i++) out += "group=" + v.groups[i].key + "|" + v.groups[i].name + "\n";
   for (int i = 0; i < v.n_stations; i++)
     out += "station=" + String(v.stations[i].group) + "|" + v.stations[i].name + "|" + v.stations[i].url + "\n";
@@ -114,6 +123,19 @@ static bool parse(const String &body, Values &v, String &err)
       val.toLowerCase();
       v.hide = clean(val, 120);
     }
+    else if (k == "tempest_token") {  // blank keeps the stored one (the web page never gets it back), "-" clears it
+      val.trim();
+      if (val == "-") v.t_token = "";
+      else if (val.length()) {
+        String t;
+        for (char c : val)  // the token goes into an HTTP header: letters, digits, '-' and '_' only
+          if (isalnum((unsigned char)c) || c == '-' || c == '_') t += c;
+        v.t_token = t.substring(0, 64);
+      }
+    }
+    else if (k == "tempest_station") v.t_station = (uint32_t)strtoul(val.c_str(), nullptr, 10);
+    else if (k == "tempest_device") v.t_device = (uint32_t)strtoul(val.c_str(), nullptr, 10);
+    else if (k == "tempest_name") v.t_name = clean(val, 32);
     else if (k == "focus") v.focus = val.toInt();
     else if (k == "short") v.short_b = val.toInt();
     else if (k == "long") v.long_b = val.toInt();
@@ -151,7 +173,7 @@ static bool save(const Values &v)
   if (!fs_ok) return false;
   File f = LittleFS.open("/settings.tmp", "w");
   if (!f) return false;
-  String s = serialize(v);
+  String s = serialize(v, true);
   bool ok = f.print(s) == s.length();
   f.close();
   if (!ok) return false;
@@ -231,7 +253,7 @@ void begin()
   else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
 }
 
-String text() { return serialize(cur); }
+String text() { return serialize(cur, false); }
 
 bool apply(const String &body, String &err)
 {
@@ -277,6 +299,11 @@ bool pageHidden(const char *key)
   }
   return false;
 }
+String tempestToken() { return cur.t_token; }
+uint32_t tempestStation() { return cur.t_station; }
+uint32_t tempestDevice() { return cur.t_device; }
+String tempestName() { return cur.t_name; }
+bool tempestConfigured() { return cur.t_token.length() && cur.t_station; }
 float lat() { return cur.lat; }
 float lon() { return cur.lon; }
 int focusMin() { return cur.focus; }

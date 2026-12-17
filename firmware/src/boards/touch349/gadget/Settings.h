@@ -15,6 +15,9 @@
 //   days=135                days the alarm rings on, 1 = Monday .. 7 = Sunday; empty = the bell's own steps only
 //   focus=25  short=5  long=15   pomodoro minutes
 //   hide=radio,snow         pages left out of the swipe ring (clock and settings cannot be hidden)
+//   tempest_token=...       Tempest station: personal access token (GET /api/settings leaves it blank and adds
+//                           tempest_token_set=1; on POST blank keeps the stored one, "-" clears it)
+//   tempest_station=12345   station id | tempest_device=67890 its Tempest device id | tempest_name=Back yard
 //   group=80S|80s           radio button label (up to 6 letters) | full genre name; order = button order
 //   station=0|Heart 80s|http://...   group index | name | stream URL (MP3 or AAC over HTTP/HTTPS)
 
@@ -58,6 +61,12 @@ String city();
 // Pages hidden from the ring, by page key ("radio", "snow", ...), as the comma list of the file.
 bool pageHidden(const char *key);
 String hiddenPages();
+// Tempest weather station (the Tempest page): ids are 0 when not set.
+String tempestToken();
+uint32_t tempestStation();
+uint32_t tempestDevice();
+String tempestName();
+bool tempestConfigured();  // token and station set
 float lat();
 float lon();
 int focusMin();
