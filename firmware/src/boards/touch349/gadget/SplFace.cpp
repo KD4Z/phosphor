@@ -18,12 +18,16 @@ static constexpr int LINE_Y = 118;
 static constexpr int BTN_Y = 136, BTN_H = 28;
 static constexpr int SPEC_X = 262, SPEC_PITCH = 19, SPEC_ROWS = 14, SPEC_BOT = 131;  // row 0 sits at y = SPEC_BOT
 static constexpr int SPEC_W = SPEC_PITCH * spl::BANDS;
+// Calibration controls sit centred in the analyzer area: three keys 90 wide, 12 apart
+static constexpr int CAL_CX = SPEC_X - 4 + SPEC_W / 2, CAL_KEY_W = 90, CAL_KEY_GAP = 12;
+static constexpr int CAL_X0 = CAL_CX - (3 * CAL_KEY_W + 2 * CAL_KEY_GAP) / 2;
 static constexpr float SPEC_FLOOR_DB = 30, SPEC_STEP_DB = 5;
-static constexpr float DEFAULT_OFFSET = 110;  // until calibrated: dB SPL = dB re full scale + offset
+static constexpr float DEFAULT_OFFSET = 111.8;  // until calibrated: dB SPL = dB re full scale + offset
 
 static Preferences prefs;
 static bool loaded = false;
-static float offset_db = DEFAULT_OFFSET;
+static float offsets[2] = {DEFAULT_OFFSET, DEFAULT_OFFSET};  // [0] A weighting, [1] C weighting
+#define offset_db offsets[Mic_WeightingA() ? 0 : 1]  // the one for the weighting in use
 static bool cal_mode = false;
 static bool radio_paused = false;
 static uint8_t level[spl::BANDS], peak[spl::BANDS], hold[spl::BANDS];
@@ -33,7 +37,8 @@ static uint32_t shown_ms = 0;
 static void save()
 {
   prefs.begin("spl", false);
-  prefs.putFloat("off", offset_db);
+  prefs.putFloat("offa", offsets[0]);
+  prefs.putFloat("offc", offsets[1]);
   prefs.putBool("a", Mic_WeightingA());
   prefs.end();
 }
@@ -41,7 +46,9 @@ static void save()
 void SplFace_Begin()
 {
   prefs.begin("spl", true);
-  offset_db = prefs.getFloat("off", DEFAULT_OFFSET);
+  float old = prefs.getFloat("off", DEFAULT_OFFSET);  // before A and C were separate
+  offsets[0] = prefs.getFloat("offa", old);
+  offsets[1] = prefs.getFloat("offc", old);
   Mic_SetWeighting(prefs.getBool("a", true));
   prefs.end();
   loaded = true;
@@ -176,7 +183,7 @@ void SplFace_Draw()
 
   char line[40];
   if (cal_mode) {
-    snprintf(line, sizeof(line), "%s %.1f", L("CAL OFFSET", "AYAR"), offset_db);
+    line[0] = 0;
   } else if (got) {
     snprintf(line, sizeof(line), "10 SEC MAX %d%s", constrain((int)lroundf(Mic_MaxDb() + offset_db), 0, 999), over ? "" : a ? " DBA" : " DBC");
   } else {
@@ -186,13 +193,22 @@ void SplFace_Draw()
   if (over) text("OVER", DIG_X + textWidth(line, 2) + 12, LINE_Y, 2, HOT_INK);  // takes the place of the unit
 
   if (cal_mode) {
-    button(16, 66, "-0.5", true);
-    button(88, 66, "+0.5", true);
-    button(160, 66, L("DONE", "TAMAM"), true);
-  } else {
-    button(16, 100, "DBA", a);
-    button(124, 100, "DBC", !a);
+    // no spectrum while calibrating: the value and its keys take the analyzer's place
+    memset(level, 0, sizeof(level));
+    memset(peak, 0, sizeof(peak));
+    memset(hold, 0, sizeof(hold));
+    char t[24], v[12];
+    snprintf(t, sizeof(t), "%s %s", L("CAL OFFSET", "AYAR"), a ? "DBA" : "DBC");
+    snprintf(v, sizeof(v), "%.1f", offset_db);
+    text(t, CAL_CX - textWidth(t, 2) / 2, 34, 2, DIM_INK);
+    text(v, CAL_CX - textWidth(v, 5) / 2, 62, 5, LIT_INK);
+    button(CAL_X0, CAL_KEY_W, "-0.5", true);
+    button(CAL_X0 + CAL_KEY_W + CAL_KEY_GAP, CAL_KEY_W, "+0.5", true);
+    button(CAL_X0 + 2 * (CAL_KEY_W + CAL_KEY_GAP), CAL_KEY_W, L("DONE", "TAMAM"), true);
+    return;
   }
+  button(16, 100, "DBA", a);
+  button(124, 100, "DBC", !a);
   spectrum();
   if (!got) {  // the message sits over the analyzer, away from the weighting keys
     const char *msg = run ? L("LISTENING", "DİNLİYOR") : Mic_Ready() ? L("TAP TO START", "BAŞLAMAK İÇİN DOKUN") : L("NO MIC", "MİKROFON YOK");
@@ -218,18 +234,21 @@ static void setWeighting(bool a)
 
 void SplFace_Tap(int x, int y)
 {
-  if (y >= BTN_Y - 4 && x < 240) {
-    if (cal_mode) {
-      if (x < 84) offset_db -= 0.5f;
-      else if (x < 156) offset_db += 0.5f;
+  if (y >= BTN_Y - 4 && cal_mode) {
+    if (x >= CAL_X0 && x < CAL_X0 + 3 * CAL_KEY_W + 2 * CAL_KEY_GAP) {
+      int k = (x - CAL_X0) / (CAL_KEY_W + CAL_KEY_GAP);
+      if (k == 0) offset_db -= 0.5f;
+      else if (k == 1) offset_db += 0.5f;
       else {
         cal_mode = false;
         save();
       }
       shown = -1;
-    } else {
-      setWeighting(x < 120);
     }
+    return;
+  }
+  if (y >= BTN_Y - 4 && x < 240) {
+    setWeighting(x < 120);
     return;
   }
   if (cal_mode) return;
