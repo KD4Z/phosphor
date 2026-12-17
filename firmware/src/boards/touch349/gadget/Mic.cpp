@@ -128,6 +128,7 @@ static void micTask(void *)
 {
   static int16_t raw[spl::BLOCK * 2], mono[spl::BLOCK];
   bool was_running = false;
+  int settle = 0;
   for (;;) {
     if (!running) {
       was_running = false;
@@ -141,6 +142,7 @@ static void micTask(void *)
       }
       meter.reset();
       blocks = 0;
+      settle = 24000;  // the ADC pops when it powers up: the first half second is not measured
     }
     size_t got = 0;
     if (i2s_channel_read(rx, raw, sizeof(raw), &got, 100) != ESP_OK || got < 4) {  // a station change reconfigures I2S
@@ -148,6 +150,10 @@ static void micTask(void *)
       continue;
     }
     int frames = got / 4;
+    if (settle > 0) {
+      settle -= frames;
+      continue;
+    }
     double e[2] = { 0, 0 };
     int ch = channel ? 1 : 0;
     for (int i = 0; i < frames; i++) {
