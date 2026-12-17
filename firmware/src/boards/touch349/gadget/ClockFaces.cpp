@@ -223,7 +223,7 @@ void ClockFaces_Banner(const String &line)
   Style saved = style();
   theme::Id t = theme::current();
   if (t != theme::VFD) setStyle({ t == theme::ATARI ? &VFD_FONT : t == theme::AMIGA ? &AMIGA_FONT : &C64_FONT, false, false, false });
-  bool vfdFont = style().font == &VFD_FONT && t == theme::VFD;
+  bool vfdFont = style().font == &VFD_FONT;  // the VFD and Atari looks: label() draws it with its own narrower step
   int pitch = 2, w = vfdFont ? textWidth(line.c_str(), 2) : MachineTextWidth(line);
   if (!vfdFont && w > W - 80) pitch = 1, w /= 2;  // a long line in the machine fonts: half-size glyphs
   int bw = min(W - 40, w + 40), bx = (W - bw) / 2, by = 128, bh = 32;

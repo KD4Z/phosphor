@@ -363,6 +363,7 @@ void Touch349Board::setDisplayOn(bool on)
   level_until_ms_ = 0;
   if (on) {
     setPowerLatch(true);  // PWR hold may have opened it
+    power_off_ms_ = 0;
     display_on_ = true;
     unfold_next_ = true;
     state.dirty = true;
@@ -382,6 +383,7 @@ void Touch349Board::powerOff()
 {
   setDisplayOn(false);
   setPowerLatch(false);
+  power_off_ms_ = millis();
 }
 
 static void fill565(uint16_t *buf, uint16_t color, int count)
@@ -712,9 +714,9 @@ bool Touch349Board::keyDown()
     int x = 0, y = 0;
     bool down = readTouch(x, y);
     if (!display_on_) {
-      // Not while PWR is still held from switching off: waking would close the battery latch that the hold just opened,
-      // and a hand around the bar touches the glass easily.
-      if (down && !touching_ && !pwr_down_ms_) {
+      // Not while PWR is still held from switching off, and not in the first two seconds after powerOff: waking would
+      // close the battery latch that the hold just opened, and a hand around the bar touches the glass easily.
+      if (down && !touching_ && !pwr_down_ms_ && (!power_off_ms_ || now_ms - power_off_ms_ > 2000)) {
         setDisplayOn(true);  // a touch wakes the dark screen, and does nothing else
       }
       touching_ = down;
