@@ -180,6 +180,7 @@ void SplFace_Draw()
   else strlcpy(buf, "---", sizeof(buf));
   bool over = got && Mic_Clipping();
   seg(buf, DIG_X, DIG_Y, DIG_W, DIG_H, DIG_T, DIG_GAP, over ? Ink{ HOT, HOTH, GHOST } : Ink{ LIT, HALO, GHOST });
+  text("SPL", DIG_X + 6, DIG_Y + 6, 2, DIM_INK);  // top left of the hundreds digit; a lit 1 only uses its right side
 
   char line[40];
   if (cal_mode) {
