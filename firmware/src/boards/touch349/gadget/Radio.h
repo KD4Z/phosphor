@@ -5,6 +5,7 @@
 // All calls are safe from the UI loop; the stream work happens in the radio task on core 0.
 
 #include <Arduino.h>
+#include <driver/i2s_std.h>
 #include "../../../hw/i2c_bsp.h"
 #include "Settings.h"
 
@@ -13,6 +14,7 @@ enum class RadioState { Off, Connecting, Playing, Failed };
 // amp(true/false) switches the speaker amplifier (TCA9554 EXIO7 on this board).
 void Radio_Begin(I2cMasterBus *bus, void (*amp)(bool on));
 bool Radio_Ready();
+i2s_chan_handle_t Radio_RxHandle();  // the I2S receive side (microphone), null before Radio_Begin
 
 void Radio_Play(int station);  // index into settings::station()
 void Radio_PlayUrl(const char *url);  // try a stream URL (settings page "test"), the station index stays
