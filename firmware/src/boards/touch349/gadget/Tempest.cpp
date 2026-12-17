@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <esp_heap_caps.h>
 #include <esp_sntp.h>
 #include <time.h>
 
@@ -256,7 +257,13 @@ static void tempestTask(void *)
 void Tempest_Begin()
 {
   mx = xSemaphoreCreateMutex();
-  xTaskCreatePinnedToCore(tempestTask, "tempest", 12288, nullptr, 1, &task, 0);
+  // The TLS client wants a big stack, and the internal RAM (about 8 KB free once the radio, the microphone and the page
+  // code are in) cannot spare it: the stack lives in PSRAM, only the task control block (static) is internal.
+  static StaticTask_t tcb;
+  const uint32_t words = 16384 / sizeof(StackType_t);
+  StackType_t *stack = (StackType_t *)heap_caps_malloc(words * sizeof(StackType_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (stack) task = xTaskCreateStaticPinnedToCore(tempestTask, "tempest", words, nullptr, 1, stack, &tcb, 0);
+  else Serial.println("tempest: no PSRAM for the task stack");
 }
 
 TempestNow Tempest_Get()
