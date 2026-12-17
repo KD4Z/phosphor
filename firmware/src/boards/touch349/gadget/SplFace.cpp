@@ -114,17 +114,17 @@ static void spectrumStep()
 }
 
 // Peak-hold look of the radio page's equalizer: the level as one lit cell, the held peak as a thin cell above it.
-// Dotted rule every 10 dB through the middle of that row's cells (rows are 5 dB: 30 dB is the bottom row), and a small
-// number on every other one. Drawn first, so the bars cover it.
+// Dotted rule every 10 dB through the middle of that row's cells (rows are 5 dB: 30 dB is the bottom row; 100 dB closes the
+// grid above the top row), and a small number on every other one. Drawn first, so the bars cover it.
 static void grid()
 {
-  for (int d = 30; d <= 90; d += 10) {
+  for (int d = 30; d <= 100; d += 10) {
     int y = SPEC_BOT - (d - (int)SPEC_FLOOR_DB) / (int)SPEC_STEP_DB * 9 + 3;
     for (int x = SPEC_X - 2; x < SPEC_X + SPEC_W - 4; x += 4) rect(x, y, 2, 1, GHOST);
-    if (d % 20 == 0) {
+    if (d % 20 == 0) {  // left aligned; "100" runs a little into the grid, and stays under the C64 border
       char n[4];
       snprintf(n, sizeof(n), "%d", d);
-      text(n, SPEC_X - 6 - textWidth(n, 2), y - 6, 2, DIM_INK);
+      text(n, SPEC_X - 28, max(y - 6, 7), 2, DIM_INK);
     }
   }
 }
