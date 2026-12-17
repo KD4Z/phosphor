@@ -277,7 +277,15 @@ TempestTrend Tempest_Trend()
   xSemaphoreTake(mx, portMAX_DELAY);
   if (now > 1700000000UL) {  // the clock has been set
     t.npast = ring.out(now, t.past);
-    t.nfut = interpolate(fc_t, fc_temp, fc_n, now, t.fut);
+    // The hourly forecast starts at the next full hour: begin the line at the current reading, or the columns up to
+    // that hour would be blank right of the "now" line.
+    uint32_t pt[ForecastReader::HOURS + 1];
+    int16_t pv[ForecastReader::HOURS + 1];
+    int np = 0;
+    if (cur.valid) pt[np] = now, pv[np++] = (int16_t)lroundf(cur.temp * 10.0f);
+    for (int i = 0; i < fc_n; i++)
+      if (fc_t[i] > now && fc_temp[i] != NO_DATA) pt[np] = fc_t[i], pv[np++] = fc_temp[i];
+    t.nfut = interpolate(pt, pv, np, now, t.fut);
   }
   t.rev = rev + (now / TREND_STEP_S);  // a new half hour moves the picture too
   xSemaphoreGive(mx);
