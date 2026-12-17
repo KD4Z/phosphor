@@ -17,6 +17,7 @@ static constexpr int DIG_X = 16, DIG_Y = 14, DIG_W = 64, DIG_H = 96, DIG_T = 12,
 static constexpr int LINE_Y = 118;
 static constexpr int BTN_Y = 136, BTN_H = 28;
 static constexpr int SPEC_X = 262, SPEC_PITCH = 19, SPEC_ROWS = 14, SPEC_BOT = 131;  // row 0 sits at y = SPEC_BOT
+static constexpr int SPEC_W = SPEC_PITCH * spl::BANDS;
 static constexpr float SPEC_FLOOR_DB = 30, SPEC_STEP_DB = 5;
 static constexpr float DEFAULT_OFFSET = 110;  // until calibrated: dB SPL = dB re full scale + offset
 
@@ -163,20 +164,28 @@ void SplFace_Draw()
   } else if (got) {
     snprintf(line, sizeof(line), "MAX 10S %d DB%s", constrain((int)lroundf(Mic_MaxDb() + offset_db), 0, 999), a ? "A" : "C");
   } else {
-    strlcpy(line, run ? L("LISTENING", "DİNLİYOR") : Mic_Ready() ? L("TAP TO START", "BAŞLAMAK İÇİN DOKUN") : L("NO MIC", "MİKROFON YOK"), sizeof(line));
+    line[0] = 0;
   }
-  text(line, DIG_X, LINE_Y, 2, DIM_INK);
+  if (line[0]) text(line, DIG_X, LINE_Y, 2, DIM_INK);
   if (over) text("OVER", 190, LINE_Y, 2, HOT_INK);
 
   if (cal_mode) {
-    button(16, 66, "-0.5", false);
-    button(88, 66, "+0.5", false);
+    button(16, 66, "-0.5", true);
+    button(88, 66, "+0.5", true);
     button(160, 66, L("DONE", "TAMAM"), true);
   } else {
     button(16, 100, "DBA", a);
     button(124, 100, "DBC", !a);
   }
   spectrum();
+  if (!got) {  // the message sits over the analyzer, away from the weighting keys
+    const char *msg = run ? L("LISTENING", "DİNLİYOR") : Mic_Ready() ? L("TAP TO START", "BAŞLAMAK İÇİN DOKUN") : L("NO MIC", "MİKROFON YOK");
+    int p = textWidth(msg, 3) <= SPEC_W - 20 ? 3 : 2, w = textWidth(msg, p), h = 7 * p;
+    int cx = SPEC_X - 4 + SPEC_W / 2, cy = (DIG_Y + SPEC_BOT + 6) / 2;
+    rect(cx - w / 2 - 12, cy - h / 2 - 10, w + 24, h + 20, BG);
+    frame(cx - w / 2 - 12, cy - h / 2 - 10, w + 24, h + 20, DIM);
+    text(msg, cx - w / 2, cy - h / 2, p, LIT_INK);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
