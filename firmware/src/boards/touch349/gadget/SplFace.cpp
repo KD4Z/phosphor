@@ -162,12 +162,12 @@ void SplFace_Draw()
   if (cal_mode) {
     snprintf(line, sizeof(line), "%s %.1f", L("CAL OFFSET", "AYAR"), offset_db);
   } else if (got) {
-    snprintf(line, sizeof(line), "MAX 10S %d DB%s", constrain((int)lroundf(Mic_MaxDb() + offset_db), 0, 999), a ? "A" : "C");
+    snprintf(line, sizeof(line), "10 SEC MAX %d%s", constrain((int)lroundf(Mic_MaxDb() + offset_db), 0, 999), over ? "" : a ? " DBA" : " DBC");
   } else {
     line[0] = 0;
   }
   if (line[0]) text(line, DIG_X, LINE_Y, 2, DIM_INK);
-  if (over) text("OVER", 190, LINE_Y, 2, HOT_INK);
+  if (over) text("OVER", DIG_X + textWidth(line, 2) + 12, LINE_Y, 2, HOT_INK);  // takes the place of the unit
 
   if (cal_mode) {
     button(16, 66, "-0.5", true);
