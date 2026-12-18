@@ -144,6 +144,12 @@ static bool fetchObs()
   if (ok) {
     const Now &n = r->now;
     xSemaphoreTake(mx, portMAX_DELAY);
+    int8_t tt = 0;
+    if (cur.valid && n.epoch != cur.obs_epoch) {
+      int a = (int)lroundf(cur.temp * 10.0f), b = (int)lroundf(n.temp * 10.0f);
+      tt = b > a ? 1 : b < a ? -1 : 0;
+    } else if (cur.valid) tt = cur.temp_trend;  // same reading again: keep the answer
+    cur.temp_trend = tt;
     cur.valid = true;
     cur.obs_epoch = n.epoch;
     cur.fetched_ms = millis();

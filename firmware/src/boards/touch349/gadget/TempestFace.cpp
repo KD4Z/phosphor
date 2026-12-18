@@ -108,13 +108,9 @@ void ringAt(int x, int y, bool vfd, bool hot)  // the degree ring after the big 
   }
 }
 
-void arrow(int x, int y, int dir, uint16_t color)  // pressure trend: 1 up, -1 down, 0 level
+void arrow(int x, int y, int dir, uint16_t color, int s = 3)  // trend: 1 up, -1 down, 0 nothing
 {
-  const int s = 3;
-  if (dir == 0) {
-    rect(x, y + 2 * s, 6 * s, s, color);
-    return;
-  }
+  if (dir == 0) return;
   for (int r = 0; r < 3; r++) rect(x + (dir > 0 ? 2 - r : r) * s, y + (dir > 0 ? r : 2 - r) * s + s, (2 * r + 1) * s, s, color);
 }
 
@@ -194,7 +190,10 @@ void TempestFace_Draw(const TempestNow &n, const TempestTrend &trend, int span, 
     MachineDigits_Draw(buf, 20, 22, cell, 92, gap);
     end = 20 + strlen(buf) * (cell + gap);
   }
-  if (have) ringAt(end - gap + 8, 20, vfd, false);
+  if (have) {
+    ringAt(end - gap + 8, 20, vfd, false);
+    arrow(end - gap + 7, 48, n.temp_trend, HOT, 4);  // under the ring: warmer / colder than the last reading
+  }
 
   if (have) {
     text((String(L("FEELS ", "HİS ")) + num(tempOf(n.feels), 0)).c_str(), 20, 122, 2, main);
@@ -212,7 +211,7 @@ void TempestFace_Draw(const TempestNow &n, const TempestTrend &trend, int span, 
     text(f ? "INHG" : "HPA", mx, 114, 2, DIM_INK);
     String pr = f ? num(hpaToInHg(n.press), 2) : num(n.press, 0);
     int ex = text(pr.c_str(), mx, 132, 2, main);
-    arrow(ex + 8, 133, n.press_trend, n.press_trend ? HOT : DIM);
+    arrow(ex + 8, 133, n.press_trend, HOT);
   }
 
   // ---- wind: compass (centre) ----

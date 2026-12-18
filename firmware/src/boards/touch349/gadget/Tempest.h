@@ -14,6 +14,7 @@ struct TempestNow {
   uint32_t fetched_ms = 0;  // millis() of the fetch that brought it
   float temp = 0, feels = 0, dew = 0, humidity = 0, wind = 0, gust = 0, press = 0;
   int wind_dir = 0;         // degrees the wind blows from
+  int8_t temp_trend = 0;    // -1 colder, 0 unchanged, 1 warmer than the previous reading
   int8_t press_trend = 0;   // -1 falling, 0 steady, 1 rising
   float rain_day = 0, rain_hour = 0, rain_yday = 0;
   float rain_year = 0;      // mm since 1 January (from the station statistics)
