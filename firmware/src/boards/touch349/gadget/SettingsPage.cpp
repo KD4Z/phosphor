@@ -366,14 +366,20 @@ function moveStation(i, d) {
   [S.stations[i], S.stations[j]] = [S.stations[j], S.stations[i]];
   render(); dirty();
 }
+// StreamTheWorld (TuneIn) links carry a long partnertok and tracking query the server does not need; drop it.
+function cleanUrl(url) {
+  url = url.trim();
+  try { const u = new URL(url); if (/(^|\.)streamtheworld\.com$/i.test(u.hostname)) return u.origin + u.pathname; } catch (e) {}
+  return url;
+}
 function addStation(name, url) {
   name = (name || 'Station').trim().slice(0, 16);
-  S.stations.push({ g: +$('#st-group').value || 0, name, url: url.trim() });
+  S.stations.push({ g: +$('#st-group').value || 0, name, url: cleanUrl(url) });
   render(); dirty();
 }
 async function test(url) {
   status(w('testing'));
-  const b = new URLSearchParams({ name: 'radiotest', arg: url });
+  const b = new URLSearchParams({ name: 'radiotest', arg: cleanUrl(url) });
   try { await fetch('/cmd', { method: 'POST', body: b }); } catch (e) {}
 }
 
