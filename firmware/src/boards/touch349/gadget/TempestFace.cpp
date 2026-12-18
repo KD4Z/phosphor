@@ -62,6 +62,7 @@ bool plotOf(const TempestTrend &t, int span, Plot &p)
   int half = span == 0 ? 12 : 24;
   p.cols = 2 * half + 1;
   p.now_col = half;
+  for (int i = 0; i < TREND_N; i++) p.v[i] = NO_DATA;  // scale() reads all of them; the 12 h view fills only 25
   for (int i = -half; i <= half; i++) p.v[i + half] = i <= 0 ? t.past[TREND_N - 1 + i] : t.fut[i];
   return scale(p.v, p.v, p.lo, p.hi);
 }
