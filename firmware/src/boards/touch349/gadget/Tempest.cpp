@@ -147,7 +147,8 @@ static bool fetchObs()
     int8_t tt = 0;
     if (cur.valid && n.epoch != cur.obs_epoch) {
       int a = (int)lroundf(cur.temp * 10.0f), b = (int)lroundf(n.temp * 10.0f);
-      tt = b > a ? 1 : b < a ? -1 : 0;
+      if (b != a) tt = b > a ? 1 : -1, cur.temp_still = 0;
+      else if (cur.temp_still < 255 && ++cur.temp_still < 3) tt = cur.temp_trend;  // blank after 3 unchanged updates
     } else if (cur.valid) tt = cur.temp_trend;  // same reading again: keep the answer
     cur.temp_trend = tt;
     cur.valid = true;
@@ -295,12 +296,22 @@ void Tempest_Begin()
   else Serial.println("tempest: no PSRAM for the task stack");
 }
 
+// Review aid: /cmd name=tempest arg=sim-temp+ | sim-temp- | sim-press+ | sim-press- | sim-still | sim-off
+// shifts what the page shows (not what is fetched) and sets the arrows from the last step.
+static bool sim = false;
+static float sim_t = 0, sim_p = 0;
+static int8_t sim_tt = 0, sim_pt = 0;
+
 TempestNow Tempest_Get()
 {
   if (!mx) return TempestNow();
   xSemaphoreTake(mx, portMAX_DELAY);
   TempestNow n = cur;
   xSemaphoreGive(mx);
+  if (sim) {
+    n.temp += sim_t, n.feels += sim_t, n.press += sim_p;
+    n.temp_trend = sim_tt, n.press_trend = sim_pt;
+  }
   return n;
 }
 
@@ -339,6 +350,21 @@ static String clean(const char *s)
 String Tempest_Command(const String &arg)
 {
   if (!mx) return "{\"error\":\"not started\"}";
+  if (arg.startsWith("sim-")) {
+    String a = arg.substring(4);
+    if (a == "off") sim = false, sim_t = sim_p = 0, sim_tt = sim_pt = 0;
+    else {
+      sim = true;
+      if (a == "temp+") sim_t += 0.5f, sim_tt = 1;
+      else if (a == "temp-") sim_t -= 0.5f, sim_tt = -1;
+      else if (a == "press+") sim_p += 1.0f, sim_pt = 1;
+      else if (a == "press-") sim_p -= 1.0f, sim_pt = -1;
+      else if (a == "still") sim_tt = sim_pt = 0;
+      else return "{\"error\":\"sim-temp+ | sim-temp- | sim-press+ | sim-press- | sim-still | sim-off\"}";
+    }
+    state.dirty = true;
+    return "{\"sim\":" + String(sim ? "true" : "false") + ",\"temp_offset\":" + String(sim_t, 1) + ",\"press_offset\":" + String(sim_p, 1) + "}";
+  }
   if (arg == "stations") {
     if (!settings::tempestToken().length()) return "{\"error\":\"save the token first\"}";
     busy = true;

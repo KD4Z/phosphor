@@ -108,10 +108,12 @@ void ringAt(int x, int y, bool vfd, bool hot)  // the degree ring after the big 
   }
 }
 
-void arrow(int x, int y, int dir, uint16_t color, int s = 3)  // trend: 1 up, -1 down, 0 nothing
+void arrow(int x, int y, int dir, uint16_t color, int s = 3)  // trend: 1 up, -1 down, 0 nothing; 5s wide, 6s tall
 {
   if (dir == 0) return;
-  for (int r = 0; r < 3; r++) rect(x + (dir > 0 ? 2 - r : r) * s, y + (dir > 0 ? r : 2 - r) * s + s, (2 * r + 1) * s, s, color);
+  int head = dir > 0 ? y : y + 3 * s, stem = dir > 0 ? y + 3 * s : y;
+  for (int r = 0; r < 3; r++) rect(x + (dir > 0 ? 2 - r : r) * s, head + r * s, (dir > 0 ? 2 * r + 1 : 5 - 2 * r) * s, s, color);
+  rect(x + 2 * s, stem, s, 3 * s, color);
 }
 
 void compass(int cx, int cy, const TempestNow &n, bool live, bool vfd)
@@ -179,16 +181,32 @@ void TempestFace_Draw(const TempestNow &n, const TempestTrend &trend, int span, 
   }
 
   // ---- temperature (left) ----
-  char buf[12];
-  if (have) snprintf(buf, sizeof(buf), "%d", (int)lroundf(tempOf(n.temp)));
+  // nn.n below 100, whole degrees from 100 up. The point is drawn here: neither digit font has one.
+  float tv = have ? tempOf(n.temp) : 0;
+  bool tenths = have && fabsf(tv) < 99.95f;
+  char buf[12], frac[2] = "";
+  if (tenths) {
+    snprintf(buf, sizeof(buf), "%.1f", tv);
+    char *dot = strchr(buf, '.');
+    frac[0] = dot[1], frac[1] = 0, *dot = 0;
+    if (!strcmp(buf, "-0")) strcpy(buf, "0");  // -0.04 rounds to "-0.0"
+  } else if (have) snprintf(buf, sizeof(buf), "%d", (int)lroundf(tv));
   else strcpy(buf, "--");
-  bool wide = strlen(buf) >= 3;
-  int cell = wide ? 40 : 56, gap = wide ? 8 : 10, end;
-  if (strlen(buf) < 2) memmove(buf + 1, buf, strlen(buf) + 1), buf[0] = ' ';
-  if (vfd) end = seg(buf, 20, 22, cell, 92, wide ? 8 : 10, gap, { fresh ? LIT : DIM, fresh ? HALO : NONE, GHOST });
-  else {
-    MachineDigits_Draw(buf, 20, 22, cell, 92, gap);
-    end = 20 + strlen(buf) * (cell + gap);
+  int nd = strlen(buf) + (tenths ? 1 : 0);  // characters drawn
+  bool wide = nd >= 3;
+  int cell = nd >= 4 ? 32 : wide ? 40 : 56, gap = nd >= 4 ? 6 : wide ? 8 : 10, thick = cell >= 56 ? 10 : 8, end;
+  if (!tenths && strlen(buf) < 2) memmove(buf + 1, buf, strlen(buf) + 1), buf[0] = ' ';
+  auto digits = [&](const char *t, int x) {
+    if (vfd) return seg(t, x, 22, cell, 92, thick, gap, { fresh ? LIT : DIM, fresh ? HALO : NONE, GHOST });
+    MachineDigits_Draw(t, x, 22, cell, 92, gap);
+    return x + (int)strlen(t) * (cell + gap);
+  };
+  end = digits(buf, 20);
+  if (tenths) {
+    int dx = end - gap + 7, ds = 8;
+    if (vfd) rect(dx - 2, 22 + 92 - ds - 2, ds + 4, ds + 4, main.h);
+    rect(dx, 22 + 92 - ds, ds, ds, main.c);
+    end = digits(frac, dx + ds + 7);
   }
   if (have) {
     ringAt(end - gap + 8, 20, vfd, false);
@@ -202,16 +220,16 @@ void TempestFace_Draw(const TempestNow &n, const TempestTrend &trend, int span, 
 
   // ---- humidity, dew point, pressure (middle) ----
   if (have) {
-    const int mx = 232;
+    const int mx = 224, vx = mx + 16;  // labels at mx, values left-aligned at vx; the pressure arrow sits in the gap
     bool f = settings::fahrenheit();
     text(L("HUM", "NEM"), mx, 18, 2, DIM_INK);
-    text(percent((int)lroundf(n.humidity)).c_str(), mx, 36, 2, main);
+    text(percent((int)lroundf(n.humidity)).c_str(), vx, 36, 2, main);
     text(L("DEW", "ÇİĞ"), mx, 66, 2, DIM_INK);
-    text(num(tempOf(n.dew), 0).c_str(), mx, 84, 2, main);
+    text(num(tempOf(n.dew), 0).c_str(), vx, 84, 2, main);
     text(f ? "INHG" : "HPA", mx, 114, 2, DIM_INK);
     String pr = f ? num(hpaToInHg(n.press), 2) : num(n.press, 0);
-    int ex = text(pr.c_str(), mx, 132, 2, main);
-    arrow(ex + 8, 133, n.press_trend, HOT);
+    arrow(mx, 132, n.press_trend, HOT, 2);  // left of the digits
+    text(pr.c_str(), vx, 132, 2, main);
   }
 
   // ---- wind: compass (centre) ----
