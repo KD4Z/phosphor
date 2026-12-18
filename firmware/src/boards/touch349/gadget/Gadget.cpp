@@ -51,9 +51,9 @@ struct PageInfo {
 static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
   { Mode::Radio, "radio", "RADIO", "RADYO", true },
-  { Mode::Spl, "spl", "SOUND LEVEL", "SES SEVİYESİ", true },
   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
   { Mode::Tempest, "tempest", "TEMPEST", "TEMPEST", true },
+  { Mode::Spl, "spl", "SOUND LEVEL", "SES SEVİYESİ", true },
   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
   { Mode::Study, "study", "FOCUS", "ODAK", true },
   { Mode::Move, "move", "MOVE", "HAREKET", true },
